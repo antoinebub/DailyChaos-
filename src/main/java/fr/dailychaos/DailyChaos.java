@@ -14,6 +14,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -92,7 +93,7 @@ public final class DailyChaos implements ModInitializer {
 
     private void onServerTick(MinecraftServer server) {
         serverTicks++;
-        long day = Math.floorDiv(server.overworld().getDayTime(), 24000L);
+        long day = serverTicks / 24000L;
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             Long previous = lastAnnouncedDay.get(player.getUUID());
             if (previous == null || previous.longValue() != day) {
@@ -136,7 +137,7 @@ public final class DailyChaos implements ModInitializer {
     }
 
     private void showQuest(ServerPlayer p) {
-        long day = Math.floorDiv(p.level().getDayTime(), 24000L);
+        long day = serverTicks / 24000L;
         Quest q = QUESTS.get(questIndex(p, day));
         p.sendSystemMessage(Component.literal("§6§l===== JOURNAL DE QUÊTES ====="));
         p.sendSystemMessage(Component.literal("§e" + q.title()));
@@ -254,6 +255,6 @@ public final class DailyChaos implements ModInitializer {
     }
 
     private void run(ServerPlayer p, String command) {
-        p.getServer().getCommands().performPrefixedCommand(p.createCommandSourceStack(), command);
+        ((ServerLevel) p.level()).getServer().getCommands().performPrefixedCommand(p.createCommandSourceStack(), command);
     }
 }
