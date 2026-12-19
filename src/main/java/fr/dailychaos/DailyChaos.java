@@ -152,9 +152,10 @@ public final class DailyChaos implements ModInitializer {
     }
 
     private void onServerTick(MinecraftServer server) {
-        serverTicks++;
         loadQuestDays(server);
-        long day = server.overworld().getDayTime() / 24000L;
+        serverTicks++;
+        long day = serverTicks / 24000L;
+        if (serverTicks % 1200L == 0L) saveQuestDays(server);
         for (var entry : temporaryBuilds.entrySet()) {
             TemporaryBuild build = entry.getValue();
             if (serverTicks >= build.expiresAt()) {
@@ -244,7 +245,9 @@ public final class DailyChaos implements ModInitializer {
         Properties props = new Properties();
         try (InputStream in = Files.newInputStream(file)) {
             props.load(in);
+            serverTicks = Long.parseLong(props.getProperty("_serverTicks", "0"));
             for (String key : props.stringPropertyNames()) {
+                if (key.equals("_serverTicks")) continue;
                 try { lastAnnouncedDay.put(UUID.fromString(key), Long.parseLong(props.getProperty(key))); }
                 catch (RuntimeException ignored) {}
             }
@@ -256,6 +259,7 @@ public final class DailyChaos implements ModInitializer {
         try {
             Files.createDirectories(file.getParent());
             Properties props = new Properties();
+            props.setProperty("_serverTicks", Long.toString(serverTicks));
             lastAnnouncedDay.forEach((id, value) -> props.setProperty(id.toString(), Long.toString(value)));
             try (OutputStream out = Files.newOutputStream(file)) { props.store(out, "DailyChaos quest days"); }
         } catch (IOException e) { LOGGER.warn("Impossible de sauvegarder les jours DailyChaos", e); }
