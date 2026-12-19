@@ -18,6 +18,8 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -158,7 +160,11 @@ public final class DailyChaos implements ModInitializer {
         p.sendSystemMessage(Component.literal("§f" + q.objective()));
         p.sendSystemMessage(Component.literal("§7Récompense de base : §d" + q.reward()));
         p.sendSystemMessage(Component.literal("§7Difficulté : §e" + difficultyFor(day) + "/5"));
-        if (q.title().contains("labyrinthe")) generateMaze(p);
+        String title = q.title().toLowerCase();
+        if (title.contains("labyrinthe vivant")) generateMaze(p);
+        else if (title.contains("pont suspendu")) generateBridge(p);
+        else if (title.contains("tour express")) generateTower(p);
+        else if (title.contains("parcours des sauts")) generateParkour(p);
         p.sendSystemMessage(Component.literal("§aLe mod suit automatiquement ta progression pour les défis compatibles."));
         if (Math.floorMod(day, 7L) == 6L) {
             String special = WEEKLY.get(Math.floorMod((int)(day / 7L), WEEKLY.size()));
@@ -288,25 +294,122 @@ public final class DailyChaos implements ModInitializer {
         p.sendSystemMessage(Component.literal("§cMalus appliqué. Réessaie au prochain défi !"));
     }
 
+    private int challengeY(ServerPlayer p) {
+        return Math.min(300, Math.max(200, p.getBlockY() + 40));
+    }
+
+    private boolean areaIsClear(ServerLevel level, int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {
+        for (int x = minX; x <= maxX; x++) {
+            for (int y = minY; y <= maxY; y++) {
+                for (int z = minZ; z <= maxZ; z++) {
+                    if (!level.getBlockState(new BlockPos(x, y, z)).isAir()) return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private void put(ServerLevel level, int x, int y, int z, net.minecraft.world.level.block.Block block) {
+        BlockPos pos = new BlockPos(x, y, z);
+        if (level.getBlockState(pos).isAir()) level.setBlock(pos, block.defaultBlockState(), 3);
+    }
+
+    private void generateBridge(ServerPlayer p) {
+        ServerLevel level = (ServerLevel) p.level();
+        int x = p.getBlockX();
+        int z = p.getBlockZ();
+        int y = challengeY(p);
+        if (!areaIsClear(level, x - 14, y, z - 3, x + 14, y + 3, z + 3)) {
+            p.sendSystemMessage(Component.literal("§cPont annulé : l'espace en hauteur n'est pas entièrement libre. Ta construction n'a pas été modifiée. Éloigne-toi d'un endroit encombré et attends une prochaine tentative."));
+            return;
+        }
+        for (int dx = -12; dx <= 12; dx++) {
+            for (int dz = -1; dz <= 1; dz++) put(level, x + dx, y, z + dz, Blocks.SPRUCE_PLANKS);
+            if (Math.abs(dx) >= 10) {
+                for (int dz : new int[]{-1, 1}) {
+                    put(level, x + dx, y + 1, z + dz, Blocks.OAK_FENCE);
+                    put(level, x + dx, y + 2, z + dz, Blocks.OAK_FENCE);
+                }
+            }
+        }
+        for (int dx : new int[]{-12, 12}) {
+            for (int dz = -2; dz <= 2; dz++) put(level, x + dx, y, z + dz, Blocks.SPRUCE_PLANKS);
+            put(level, x + dx, y + 1, z, Blocks.LANTERN);
+        }
+        p.sendSystemMessage(Component.literal("§aPont suspendu généré à la hauteur Y=" + y + " ! §eDépart : " + (x - 12) + ", " + y + ", " + z + " — traverse jusqu'à l'autre plateforme."));
+        p.sendSystemMessage(Component.literal("§7Le pont est construit au-dessus de toi, sans remplacer de blocs existants."));
+    }
+
+    private void generateTower(ServerPlayer p) {
+        ServerLevel level = (ServerLevel) p.level();
+        int x = p.getBlockX();
+        int z = p.getBlockZ();
+        int y = challengeY(p);
+        if (!areaIsClear(level, x - 3, y, z - 3, x + 3, y + 16, z + 3)) {
+            p.sendSystemMessage(Component.literal("§cTour annulée : l'espace en hauteur est occupé. Aucun bloc n'a été modifié."));
+            return;
+        }
+        for (int h = 0; h <= 15; h++) {
+            for (int dx = -2; dx <= 2; dx++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    if (Math.abs(dx) == 2 || Math.abs(dz) == 2) put(level, x + dx, y + h, z + dz, Blocks.STONE_BRICKS);
+                }
+            }
+            if (h % 4 == 0) put(level, x, y + h, z, Blocks.LADDER);
+        }
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) put(level, x + dx, y + 16, z + dz, Blocks.GOLD_BLOCK);
+        p.sendSystemMessage(Component.literal("§aTour générée à Y=" + y + " ! Monte jusqu'à la plateforme dorée."));
+    }
+
+    private void generateParkour(ServerPlayer p) {
+        ServerLevel level = (ServerLevel) p.level();
+        int x = p.getBlockX();
+        int z = p.getBlockZ();
+        int y = challengeY(p);
+        if (!areaIsClear(level, x - 3, y, z - 3, x + 22, y + 8, z + 3)) {
+            p.sendSystemMessage(Component.literal("§cParcours annulé : l'espace nécessaire n'est pas libre. Aucun bloc n'a été modifié."));
+            return;
+        }
+        for (int i = 0; i < 7; i++) {
+            int px = x + i * 3;
+            int py = y + (i % 3) * 2;
+            for (int dx = 0; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) put(level, px + dx, py, z + dz, Blocks.SMOOTH_STONE);
+        }
+        for (int dz = -1; dz <= 1; dz++) put(level, x + 21, y + 2, z + dz, Blocks.GOLD_BLOCK);
+        p.sendSystemMessage(Component.literal("§aParcours de sauts généré à Y=" + y + " ! Rejoins la plateforme dorée."));
+    }
+
     private void generateMaze(ServerPlayer p) {
-        p.sendSystemMessage(Component.literal("§ePréparation d'une zone de labyrinthe de 17×7×17 blocs autour de toi."));
-        p.sendSystemMessage(Component.literal("§cAttention : cette petite zone sera vidée pour construire le labyrinthe. Éloigne-toi de tes constructions avant le défi !"));
-        run(p, "fill ~-8 ~ ~-8 ~8 ~6 ~8 air");
-        run(p, "fill ~-8 ~-1 ~-8 ~8 ~-1 ~8 stone");
-        run(p, "fill ~-8 ~ ~-8 ~8 ~2 ~-8 stone_bricks");
-        run(p, "fill ~-8 ~ ~8 ~8 ~2 ~8 stone_bricks");
-        run(p, "fill ~-8 ~ ~-8 ~-8 ~2 ~8 stone_bricks");
-        run(p, "fill ~8 ~ ~-8 ~8 ~2 ~8 stone_bricks");
-        run(p, "fill ~-4 ~ ~-7 ~-4 ~2 ~5 stone_bricks");
-        run(p, "fill ~0 ~ ~-5 ~0 ~2 ~7 stone_bricks");
-        run(p, "fill ~4 ~ ~-7 ~4 ~2 ~5 stone_bricks");
-        run(p, "fill ~-7 ~ ~-2 ~-5 ~2 ~-2 stone_bricks");
-        run(p, "fill ~-3 ~ ~3 ~-1 ~2 ~3 stone_bricks");
-        run(p, "fill ~1 ~ ~-1 ~3 ~2 ~-1 stone_bricks");
-        run(p, "fill ~5 ~ ~2 ~7 ~2 ~2 stone_bricks");
-        run(p, "setblock ~-7 ~ ~-7 emerald_block");
-        run(p, "setblock ~7 ~ ~7 gold_block");
-        p.sendSystemMessage(Component.literal("§aLabyrinthe généré ! Départ : bloc émeraude. Sortie : bloc d'or."));
+        ServerLevel level = (ServerLevel) p.level();
+        int x = p.getBlockX();
+        int z = p.getBlockZ();
+        int y = challengeY(p);
+        if (!areaIsClear(level, x - 8, y, z - 8, x + 8, y + 4, z + 8)) {
+            p.sendSystemMessage(Component.literal("§cLabyrinthe annulé : l'espace en hauteur n'est pas libre. Aucun bloc n'a été modifié."));
+            return;
+        }
+        for (int dx = -8; dx <= 8; dx++) for (int dz = -8; dz <= 8; dz++) put(level, x + dx, y, z + dz, Blocks.STONE_BRICKS);
+        for (int dx = -8; dx <= 8; dx++) {
+            for (int h = 1; h <= 2; h++) {
+                put(level, x + dx, y + h, z - 8, Blocks.STONE_BRICKS);
+                put(level, x + dx, y + h, z + 8, Blocks.STONE_BRICKS);
+            }
+        }
+        for (int dz = -8; dz <= 8; dz++) {
+            for (int h = 1; h <= 2; h++) {
+                put(level, x - 8, y + h, z + dz, Blocks.STONE_BRICKS);
+                put(level, x + 8, y + h, z + dz, Blocks.STONE_BRICKS);
+            }
+        }
+        for (int h = 1; h <= 2; h++) {
+            for (int dz = -6; dz <= 5; dz++) put(level, x - 4, y + h, z + dz, Blocks.STONE_BRICKS);
+            for (int dz = -5; dz <= 6; dz++) put(level, x, y + h, z + dz, Blocks.STONE_BRICKS);
+            for (int dz = -6; dz <= 5; dz++) put(level, x + 4, y + h, z + dz, Blocks.STONE_BRICKS);
+        }
+        put(level, x - 7, y + 1, z - 7, Blocks.EMERALD_BLOCK);
+        put(level, x + 7, y + 1, z + 7, Blocks.GOLD_BLOCK);
+        p.sendSystemMessage(Component.literal("§aLabyrinthe généré en hauteur à Y=" + y + " ! Départ : émeraude, sortie : or."));
+        p.sendSystemMessage(Component.literal("§7La zone a été vérifiée avant construction : aucun bloc existant n'a été remplacé."));
     }
 
     private void giveRelic(ServerPlayer p, String name) {
