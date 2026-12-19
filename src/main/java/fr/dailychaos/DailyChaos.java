@@ -93,6 +93,7 @@ public final class DailyChaos implements ModInitializer {
                 .then(Commands.literal("quete").executes(context -> { showQuest(context.getSource().getPlayerOrException()); return 1; }))
                 .then(Commands.literal("complete").executes(context -> { completeQuest(context.getSource().getPlayerOrException()); return 1; }))
                 .then(Commands.literal("event").executes(context -> { triggerEvent(context.getSource().getPlayerOrException()); return 1; }))
+                .then(Commands.literal("pont").executes(context -> { generateBridge(context.getSource().getPlayerOrException()); return 1; }))
                 .then(Commands.literal("fail").executes(context -> { failQuest(context.getSource().getPlayerOrException()); return 1; }))
                 .then(Commands.literal("help").executes(context -> {
                     ServerPlayer p = context.getSource().getPlayerOrException();
@@ -101,6 +102,7 @@ public final class DailyChaos implements ModInitializer {
                     p.sendSystemMessage(Component.literal("§e/dailychaos quete §7- quête du jour"));
                     p.sendSystemMessage(Component.literal("§e/dailychaos complete §7- valider la quête (sur l'honneur)"));
                     p.sendSystemMessage(Component.literal("§e/dailychaos event §7- tester un événement"));
+                    p.sendSystemMessage(Component.literal("§e/dailychaos pont §7- générer le pont suspendu maintenant"));
                     p.sendSystemMessage(Component.literal("§e/dailychaos fail §7- déclarer un échec et recevoir un malus"));
                     return 1;
                 }))
@@ -165,6 +167,7 @@ public final class DailyChaos implements ModInitializer {
         else if (title.contains("pont suspendu")) generateBridge(p);
         else if (title.contains("tour express")) generateTower(p);
         else if (title.contains("parcours des sauts")) generateParkour(p);
+        else if (title.contains("petite forteresse")) generateFortress(p);
         p.sendSystemMessage(Component.literal("§aLe mod suit automatiquement ta progression pour les défis compatibles."));
         if (Math.floorMod(day, 7L) == 6L) {
             String special = WEEKLY.get(Math.floorMod((int)(day / 7L), WEEKLY.size()));
@@ -377,6 +380,28 @@ public final class DailyChaos implements ModInitializer {
         }
         for (int dz = -1; dz <= 1; dz++) put(level, x + 21, y + 2, z + dz, Blocks.GOLD_BLOCK);
         p.sendSystemMessage(Component.literal("§aParcours de sauts généré à Y=" + y + " ! Rejoins la plateforme dorée."));
+    }
+
+    private void generateFortress(ServerPlayer p) {
+        ServerLevel level = (ServerLevel) p.level();
+        int x = p.getBlockX();
+        int z = p.getBlockZ();
+        int y = challengeY(p);
+        if (!areaIsClear(level, x - 6, y, z - 6, x + 6, y + 7, z + 6)) {
+            p.sendSystemMessage(Component.literal("§cForteresse annulée : l'espace en hauteur est occupé. Aucun bloc n'a été modifié."));
+            return;
+        }
+        for (int dx = -5; dx <= 5; dx++) for (int dz = -5; dz <= 5; dz++) {
+            put(level, x + dx, y, z + dz, Blocks.STONE_BRICKS);
+            if (Math.abs(dx) == 5 || Math.abs(dz) == 5) {
+                for (int h = 1; h <= 5; h++) put(level, x + dx, y + h, z + dz, Blocks.STONE_BRICKS);
+            }
+        }
+        for (int dx : new int[]{-5, 5}) for (int dz : new int[]{-5, 5}) {
+            for (int h = 6; h <= 7; h++) put(level, x + dx, y + h, z + dz, Blocks.STONE_BRICKS);
+        }
+        put(level, x, y + 1, z, Blocks.CHEST);
+        p.sendSystemMessage(Component.literal("§aPetite forteresse générée à Y=" + y + " ! Explore-la et trouve le coffre."));
     }
 
     private void generateMaze(ServerPlayer p) {
