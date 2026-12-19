@@ -393,34 +393,34 @@ public final class DailyChaos implements ModInitializer {
         int x = p.getBlockX();
         int z = p.getBlockZ();
         int y = challengeY(p);
-        if (!areaIsClear(level, x - 14, y, z - 3, x + 14, y + 3, z + 3)) {
+        if (!areaIsClear(level, x - 32, y, z - 3, x + 32, y + 3, z + 3)) {
             p.sendSystemMessage(Component.literal("§cPont annulé : l'espace en hauteur n'est pas entièrement libre. Ta construction n'a pas été modifiée. Éloigne-toi d'un endroit encombré et attends une prochaine tentative."));
             return;
         }
         int difficulty = difficultyFor(serverTicks / 24000L, p);
         int gapSize = difficulty <= 2 ? 1 : difficulty <= 4 ? 2 : 3;
-        for (int dx = -12; dx <= 12; dx++) {
-            boolean gap = difficulty >= 2 && dx > -10 && dx < 10 && Math.floorMod(dx + 10, difficulty >= 5 ? 5 : 7) < gapSize;
+        for (int dx = -30; dx <= 30; dx++) {
+            boolean gap = difficulty >= 2 && dx > -27 && dx < 27 && Math.floorMod(dx + 30, 11 - difficulty) < gapSize;
             if (!gap) for (int dz = -1; dz <= 1; dz++) put(level, x + dx, y, z + dz, Blocks.SPRUCE_PLANKS);
-            if (!gap && Math.abs(dx) >= 10) {
+            if (!gap && Math.abs(dx) >= 27) {
                 for (int dz : new int[]{-1, 1}) {
                     put(level, x + dx, y + 1, z + dz, Blocks.OAK_FENCE);
                     put(level, x + dx, y + 2, z + dz, Blocks.OAK_FENCE);
                 }
             }
         }
-        for (int dx : new int[]{-12, 12}) {
+        for (int dx : new int[]{-30, 30}) {
             for (int dz = -2; dz <= 2; dz++) put(level, x + dx, y, z + dz, Blocks.SPRUCE_PLANKS);
             put(level, x + dx, y + 1, z, Blocks.LANTERN);
         }
-        p.teleportTo(x - 11.0, y + 1.0, z + 0.5);
+        p.teleportTo(x - 29.0, y + 1.0, z + 0.5);
         p.fallDistance = 0.0F;
-        BlockPos finish = new BlockPos(x + 12, y + 1, z);
+        BlockPos finish = new BlockPos(x + 30, y + 1, z);
         bridgeFinish.put(p.getUUID(), finish);
         p.teleportTo(x - 11.0, y + 1.0, z + 0.5);
         p.fallDistance = 0.0F;
-        p.sendSystemMessage(Component.literal("§aPont suspendu généré à Y=" + y + " ! Tu es téléporté au DÉBUT du pont."));
-        p.sendSystemMessage(Component.literal("§eDifficulté " + difficulty + "/5 : le pont contient des trous à sauter. Garde ton élan et vise les planches suivantes !"));
+        p.sendSystemMessage(Component.literal("§aPont suspendu de 60 blocs généré à Y=" + y + " ! Tu es téléporté au DÉBUT."));
+        p.sendSystemMessage(Component.literal("§eDifficulté " + difficulty + "/5 : parcours long avec des séries de trous de 1 à 3 blocs. Garde ton élan !"));
     }
 
     private void generateTower(ServerPlayer p) {
@@ -428,20 +428,20 @@ public final class DailyChaos implements ModInitializer {
         int x = p.getBlockX();
         int z = p.getBlockZ();
         int y = challengeY(p);
-        if (!areaIsClear(level, x - 3, y, z - 3, x + 3, y + 16, z + 3)) {
+        if (!areaIsClear(level, x - 4, y, z - 4, x + 4, y + 32, z + 4)) {
             p.sendSystemMessage(Component.literal("§cTour annulée : l'espace en hauteur est occupé. Aucun bloc n'a été modifié."));
             return;
         }
-        for (int h = 0; h <= 15; h++) {
+        for (int h = 0; h <= 30; h++) {
             for (int dx = -2; dx <= 2; dx++) {
                 for (int dz = -2; dz <= 2; dz++) {
                     if (Math.abs(dx) == 2 || Math.abs(dz) == 2) put(level, x + dx, y + h, z + dz, Blocks.STONE_BRICKS);
                 }
             }
-            if (h % 4 == 0) put(level, x, y + h, z, Blocks.LADDER);
+            if (h % 3 == 0) put(level, x, y + h, z, Blocks.LADDER);
         }
-        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) put(level, x + dx, y + 16, z + dz, Blocks.GOLD_BLOCK);
-        p.sendSystemMessage(Component.literal("§aTour générée à Y=" + y + " ! Monte jusqu'à la plateforme dorée."));
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) put(level, x + dx, y + 31, z + dz, Blocks.GOLD_BLOCK);
+        p.sendSystemMessage(Component.literal("§aTour de 30 blocs générée à Y=" + y + " ! Grimpe jusqu'à la plateforme dorée."));
     }
 
     private void generateParkour(ServerPlayer p) {
@@ -451,20 +451,20 @@ public final class DailyChaos implements ModInitializer {
         int y = challengeY(p);
         int difficulty = difficultyFor(serverTicks / 24000L, p);
         int spacing = difficulty <= 2 ? 3 : difficulty <= 4 ? 4 : 5;
-        int length = 6 * spacing + 2;
+        int length = 12 * spacing + 2;
         if (!areaIsClear(level, x - 3, y, z - 3, x + length + 2, y + 12, z + 3)) {
             p.sendSystemMessage(Component.literal("§cParcours annulé : l'espace nécessaire n'est pas libre. Aucun bloc n'a été modifié."));
             return;
         }
-        for (int i = 0; i < 7; i++) {
+        for (int i = 0; i < 13; i++) {
             int px = x + i * spacing;
             int py = y + (i % (difficulty >= 4 ? 4 : 3)) * (difficulty >= 4 ? 3 : 2);
             int halfWidth = difficulty >= 3 ? 0 : 1;
             for (int dx = 0; dx < (difficulty >= 4 ? 1 : 2); dx++)
                 for (int dz = -halfWidth; dz <= halfWidth; dz++) put(level, px + dx, py, z + dz, Blocks.SMOOTH_STONE);
         }
-        for (int dz = -1; dz <= 1; dz++) put(level, x + 6 * spacing, y + (difficulty >= 4 ? 3 : 2), z + dz, Blocks.GOLD_BLOCK);
-        p.sendSystemMessage(Component.literal("§aParcours de sauts niveau " + difficulty + "/5 généré à Y=" + y + " ! Plateformes plus espacées et plus étroites : rejoins l'or."));
+        for (int dz = -1; dz <= 1; dz++) put(level, x + 12 * spacing, y + (difficulty >= 4 ? 3 : 2), z + dz, Blocks.GOLD_BLOCK);
+        p.sendSystemMessage(Component.literal("§aParcours de 13 plateformes niveau " + difficulty + "/5 généré à Y=" + y + " ! Rejoins la plateforme dorée tout au bout."));
     }
 
     private void generateFortress(ServerPlayer p) {
