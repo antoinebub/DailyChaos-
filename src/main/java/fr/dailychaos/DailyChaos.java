@@ -193,7 +193,7 @@ public final class DailyChaos implements ModInitializer {
         p.sendSystemMessage(Component.literal("§7Difficulté : §e" + difficultyFor(day, p) + "/5"));
         String title = q.title().toLowerCase();
         currentBuilder = p.getUUID();
-        temporaryBuilds.remove(p.getUUID());
+        cleanupBuild(p.getUUID());
         if (title.contains("labyrinthe vivant")) generateMaze(p);
         else if (title.contains("pont suspendu")) generateBridge(p);
         else if (title.contains("tour express")) generateTower(p);
@@ -241,6 +241,8 @@ public final class DailyChaos implements ModInitializer {
             return;
         }
         completedDay.put(p.getUUID(), day);
+        cleanupBuild(p.getUUID());
+        bridgeFinish.remove(p.getUUID());
         Quest q = QUESTS.get(questIndex(p, day));
         giveRelic(p, q.reward());
         spinRewardWheel(p, difficultyFor(day, p));
@@ -493,31 +495,31 @@ public final class DailyChaos implements ModInitializer {
         int x = p.getBlockX();
         int z = p.getBlockZ();
         int y = challengeY(p);
-        if (!areaIsClear(level, x - 8, y, z - 8, x + 8, y + 4, z + 8)) {
+        if (!areaIsClear(level, x - 12, y, z - 12, x + 12, y + 4, z + 12)) {
             p.sendSystemMessage(Component.literal("§cLabyrinthe annulé : l'espace en hauteur n'est pas libre. Aucun bloc n'a été modifié."));
             return;
         }
-        for (int dx = -8; dx <= 8; dx++) for (int dz = -8; dz <= 8; dz++) put(level, x + dx, y, z + dz, Blocks.STONE_BRICKS);
-        for (int dx = -8; dx <= 8; dx++) {
+        for (int dx = -12; dx <= 12; dx++) for (int dz = -12; dz <= 12; dz++) put(level, x + dx, y, z + dz, Blocks.STONE_BRICKS);
+        for (int dx = -12; dx <= 12; dx++) {
             for (int h = 1; h <= 2; h++) {
-                put(level, x + dx, y + h, z - 8, Blocks.STONE_BRICKS);
-                put(level, x + dx, y + h, z + 8, Blocks.STONE_BRICKS);
+                put(level, x + dx, y + h, z - 12, Blocks.STONE_BRICKS);
+                put(level, x + dx, y + h, z + 12, Blocks.STONE_BRICKS);
             }
         }
-        for (int dz = -8; dz <= 8; dz++) {
+        for (int dz = -12; dz <= 12; dz++) {
             for (int h = 1; h <= 2; h++) {
-                put(level, x - 8, y + h, z + dz, Blocks.STONE_BRICKS);
-                put(level, x + 8, y + h, z + dz, Blocks.STONE_BRICKS);
+                put(level, x - 12, y + h, z + dz, Blocks.STONE_BRICKS);
+                put(level, x + 12, y + h, z + dz, Blocks.STONE_BRICKS);
             }
         }
         for (int h = 1; h <= 2; h++) {
-            for (int dz = -6; dz <= 5; dz++) put(level, x - 4, y + h, z + dz, Blocks.STONE_BRICKS);
-            for (int dz = -5; dz <= 6; dz++) put(level, x, y + h, z + dz, Blocks.STONE_BRICKS);
-            for (int dz = -6; dz <= 5; dz++) put(level, x + 4, y + h, z + dz, Blocks.STONE_BRICKS);
+            for (int dz = -10; dz <= 10; dz++) if (dz != -8 && dz != 7) put(level, x - 6, y + h, z + dz, Blocks.STONE_BRICKS);
+            for (int dz = -10; dz <= 10; dz++) if (dz != 8 && dz != -7) put(level, x, y + h, z + dz, Blocks.STONE_BRICKS);
+            for (int dz = -10; dz <= 10; dz++) if (dz != -8 && dz != 7) put(level, x + 6, y + h, z + dz, Blocks.STONE_BRICKS);
         }
-        put(level, x - 7, y + 1, z - 7, Blocks.EMERALD_BLOCK);
-        put(level, x + 7, y + 1, z + 7, Blocks.GOLD_BLOCK);
-        p.sendSystemMessage(Component.literal("§aLabyrinthe généré en hauteur à Y=" + y + " ! Départ : émeraude, sortie : or."));
+        put(level, x - 11, y + 1, z - 11, Blocks.EMERALD_BLOCK);
+        put(level, x + 11, y + 1, z + 11, Blocks.GOLD_BLOCK);
+        p.sendSystemMessage(Component.literal("§aGrand labyrinthe 25×25 généré à Y=" + y + " ! Départ : émeraude, sortie : or."));
         p.sendSystemMessage(Component.literal("§7La zone a été vérifiée avant construction : aucun bloc existant n'a été remplacé."));
     }
 
