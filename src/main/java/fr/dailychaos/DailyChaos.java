@@ -9,6 +9,9 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.ItemEvents;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionResult;
@@ -74,6 +77,7 @@ public final class DailyChaos implements ModInitializer {
     private final Map<UUID, Long> lastAnnouncedDay = new ConcurrentHashMap<>();
     private final Map<UUID, Long> completedDay = new ConcurrentHashMap<>();
     private final Map<UUID, Integer> storyStep = new ConcurrentHashMap<>();
+    private final Map<UUID, Integer> questProgress = new ConcurrentHashMap<>();
     private long serverTicks;
     private long nextEventTick = 12000L;
 
@@ -107,6 +111,17 @@ public final class DailyChaos implements ModInitializer {
             if (player instanceof ServerPlayer serverPlayer) useRelic(serverPlayer, held);
             return InteractionResult.SUCCESS;
         });
+        ServerLivingEntityEvents.AFTER_DEATH.register((entity, damageSource) -> {
+            if (!(entity instanceof Mob)) return;
+            if (!(damageSource.getEntity() instanceof ServerPlayer player)) return;
+            trackProgress(player, "kill", 1);
+        });
+        PlayerBlockBreakEvents.AFTER.register((world, player, pos, state, blockEntity) -> {
+            if (player instanceof ServerPlayer serverPlayer) {
+                String category = state.getBlock().getDescriptionId().contains("ore") ? "ore" : "block";
+                trackProgress(serverPlayer, category, 1);
+            }
+        });
         ServerTickEvents.END_SERVER_TICK.register(this::onServerTick);
     }
 
@@ -117,6 +132,7 @@ public final class DailyChaos implements ModInitializer {
             Long previous = lastAnnouncedDay.get(player.getUUID());
             if (previous == null || previous.longValue() != day) {
                 lastAnnouncedDay.put(player.getUUID(), day);
+                questProgress.put(player.getUUID(), 0);
                 announceQuest(player, day);
             }
         }
@@ -143,7 +159,7 @@ public final class DailyChaos implements ModInitializer {
         p.sendSystemMessage(Component.literal("§7Récompense de base : §d" + q.reward()));
         p.sendSystemMessage(Component.literal("§7Difficulté : §e" + difficultyFor(day) + "/5"));
         if (q.title().contains("labyrinthe")) generateMaze(p);
-        p.sendSystemMessage(Component.literal("§7Tape §e/dailychaos quete §7pour le journal."));
+        p.sendSystemMessage(Component.literal("§aLe mod suit automatiquement ta progression pour les défis compatibles."));
         if (Math.floorMod(day, 7L) == 6L) {
             String special = WEEKLY.get(Math.floorMod((int)(day / 7L), WEEKLY.size()));
             p.sendSystemMessage(Component.literal("§d§lQUÊTE ÉPIQUE DE LA SEMAINE : §f" + special));
@@ -200,6 +216,24 @@ public final class DailyChaos implements ModInitializer {
         if (Math.floorMod(day, 7L) == 6L) {
             giveRelic(p, "Cube instable");
             p.sendSystemMessage(Component.literal("§dRécompense épique hebdomadaire débloquée !"));
+        }
+    }
+
+    private void trackProgress(ServerPlayer p, String action, int amount) {
+        long day = serverTicks / 24000L;
+        if (completedDay.getOrDefault(p.getUUID(), Long.MIN_VALUE) == day) return;
+        Quest q = QUESTS.get(questIndex(p, day));
+        String title = q.title().toLowerCase();
+        boolean matches = (action.equals("kill") && (title.contains("monstres") || title.contains("chasseur") || title.contains("défense") || title.contains("veilleur")))
+            || (action.equals("ore") && title.contains("mineur"))
+            || (action.equals("block") && title.contains("collectionneur"));
+        if (!matches) return;
+        int goal = title.contains("veilleur") ? 8 : title.contains("mineur") ? 8 : title.contains("collectionneur") ? 12 : 5;
+        int progress = questProgress.merge(p.getUUID(), amount, Integer::sum);
+        p.sendSystemMessage(Component.literal("§e[DAILYCHAOS] Progression : " + Math.min(progress, goal) + "/" + goal));
+        if (progress >= goal) {
+            p.sendSystemMessage(Component.literal("§a§lDÉFI RÉUSSI AUTOMATIQUEMENT !"));
+            completeQuest(p);
         }
     }
 
