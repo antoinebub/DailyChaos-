@@ -3,7 +3,7 @@
   "id": "dailychaos",
   "version": "${version}",
   "name": "DailyChaos",
-  "description": "Un défi Minecraft différent chaque jour : exploration, construction, collecte et surprises.",
+  "description": "Quêtes scénarisées, reliques magiques uniques et anomalies imprévisibles.",
   "authors": ["antoinebub"],
   "license": "MIT",
   "environment": "*",
