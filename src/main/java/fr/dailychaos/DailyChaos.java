@@ -16,6 +16,8 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -95,6 +97,7 @@ public final class DailyChaos implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        PayloadTypeRegistry.playS2C().register(WheelPayload.TYPE, WheelPayload.CODEC);
         Relics.initialize();
         LOGGER.info("DailyChaos : reliques, quêtes et anomalies activées !");
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
@@ -288,8 +291,8 @@ public final class DailyChaos implements ModInitializer {
                 ? new String[]{"Prisme de chance", "Graine de poche", "Boussole des failles", "Pli spatial", "8 diamants"}
                 : new String[]{"Graine de poche", "Prisme de chance", "16 fers", "8 ors", "Boussole des failles"};
         int roll = (int)(Math.random() * prizes.length);
-        wheelSpins.put(p.getUUID(), new WheelSpin(prizes, roll, 32));
-        p.sendSystemMessage(Component.literal("§6§l✦ LA ROUE DAILYCHAOS S’ANIME ! ✦"));
+        wheelSpins.put(p.getUUID(), new WheelSpin(prizes, roll, 160));
+        ServerPlayNetworking.send(p, new WheelPayload(String.join("|", prizes), roll, 160));
         run(p, "playsound minecraft:block.note_block.pling master @s ~ ~ ~ 1 1.4");
         run(p, "particle minecraft:firework ~ ~1 ~ 0.6 0.6 0.6 0.02 18 force");
     }
@@ -298,11 +301,9 @@ public final class DailyChaos implements ModInitializer {
         WheelSpin spin = wheelSpins.get(p.getUUID());
         if (spin == null) return;
         int left = spin.ticksLeft();
-        if (left % 4 == 0) {
-            int step = (32 - left) / 4;
-            String shown = spin.prizes()[(spin.roll() + step) % spin.prizes().length];
-            p.sendSystemMessage(Component.literal("§6§l[ ROUE ] §e◀ §f" + shown + " §e▶"));
-            run(p, "playsound minecraft:block.note_block.hat master @s ~ ~ ~ 0.8 " + (0.7F + step * 0.035F));
+        if (left % 12 == 0) {
+            int step = (160 - left) / 12;
+            run(p, "playsound minecraft:block.note_block.hat master @s ~ ~ ~ 0.55 " + (0.65F + Math.min(step, 20) * 0.035F));
             run(p, "particle minecraft:happy_villager ~ ~1 ~ 0.25 0.35 0.25 0.01 5 force");
         }
         if (left <= 1) {
@@ -312,7 +313,7 @@ public final class DailyChaos implements ModInitializer {
             else if (prize.endsWith("fers")) run(p, "give @s minecraft:iron_ingot 16");
             else if (prize.endsWith("ors")) run(p, "give @s minecraft:gold_ingot 8");
             else giveRelic(p, prize);
-            p.sendSystemMessage(Component.literal("§a§l✦ LA ROUE S’ARRÊTE SUR : §e" + prize + " §a✦"));
+            p.sendSystemMessage(Component.literal("§a§l✦ RÉCOMPENSE DAILYCHAOS : §e" + prize + " §a✦"));
             run(p, "playsound minecraft:ui.toast.challenge_complete master @s ~ ~ ~ 0.9 1");
         } else wheelSpins.put(p.getUUID(), new WheelSpin(spin.prizes(), spin.roll(), left - 1));
     }
