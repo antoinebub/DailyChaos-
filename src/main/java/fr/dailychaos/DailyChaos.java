@@ -8,8 +8,10 @@ import java.util.concurrent.ConcurrentHashMap;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.ItemEvents;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
@@ -66,7 +68,6 @@ public final class DailyChaos implements ModInitializer {
                 .executes(context -> { showStatus(context.getSource().getPlayerOrException()); return 1; })
                 .then(Commands.literal("quete").executes(context -> { showQuest(context.getSource().getPlayerOrException()); return 1; }))
                 .then(Commands.literal("complete").executes(context -> { completeQuest(context.getSource().getPlayerOrException()); return 1; }))
-                .then(Commands.literal("use").executes(context -> { useRelic(context.getSource().getPlayerOrException()); return 1; }))
                 .then(Commands.literal("event").executes(context -> { triggerEvent(context.getSource().getPlayerOrException()); return 1; }))
                 .then(Commands.literal("help").executes(context -> {
                     ServerPlayer p = context.getSource().getPlayerOrException();
@@ -74,12 +75,18 @@ public final class DailyChaos implements ModInitializer {
                     p.sendSystemMessage(Component.literal("§e/dailychaos §7- tableau de bord"));
                     p.sendSystemMessage(Component.literal("§e/dailychaos quete §7- quête du jour"));
                     p.sendSystemMessage(Component.literal("§e/dailychaos complete §7- valider la quête (sur l'honneur)"));
-                    p.sendSystemMessage(Component.literal("§e/dailychaos use §7- activer la relique tenue en main"));
                     p.sendSystemMessage(Component.literal("§e/dailychaos event §7- tester un événement"));
                     return 1;
                 }))
             )
         );
+        ItemEvents.USE.register((level, player, hand) -> {
+            ItemStack held = player.getItemInHand(hand);
+            if (!isRelic(held)) return null;
+            if (level.isClientSide()) return InteractionResult.SUCCESS;
+            if (player instanceof ServerPlayer serverPlayer) useRelic(serverPlayer, held);
+            return InteractionResult.SUCCESS;
+        });
         ServerTickEvents.END_SERVER_TICK.register(this::onServerTick);
     }
 
@@ -125,7 +132,7 @@ public final class DailyChaos implements ModInitializer {
         p.sendSystemMessage(Component.literal("§5§l✦ DAILYCHAOS ✦"));
         p.sendSystemMessage(Component.literal("§fProgression de l'histoire : §eChapitre " + (storyStep.getOrDefault(p.getUUID(), 0) + 1) + "/5"));
         p.sendSystemMessage(Component.literal("§7Utilise /dailychaos quete pour ton objectif."));
-        p.sendSystemMessage(Component.literal("§7Reliques : tiens-en une en main puis tape /dailychaos use."));
+        p.sendSystemMessage(Component.literal("§7Reliques : tiens-en une en main et fais clic droit pour l’activer."));
     }
 
     private void showQuest(ServerPlayer p) {
@@ -184,39 +191,58 @@ public final class DailyChaos implements ModInitializer {
         p.sendSystemMessage(Component.literal("§d✦ Relique obtenue : §f" + name));
     }
 
-    private void useRelic(ServerPlayer p) {
-        ItemStack held = p.getMainHandItem();
+    private boolean isRelic(ItemStack stack) {
+        return stack.is(Relics.RIFT_COMPASS)
+            || stack.is(Relics.POCKET_SEED)
+            || stack.is(Relics.SPATIAL_FOLD)
+            || stack.is(Relics.PHOENIX_HEART)
+            || stack.is(Relics.UNSTABLE_CUBE)
+            || stack.is(Relics.LUCK_PRISM);
+    }
+
+    private void useRelic(ServerPlayer p, ItemStack held) {
+        if (p.getCooldowns().isOnCooldown(held)) {
+            p.sendSystemMessage(Component.literal("§cCette relique recharge encore !"));
+            return;
+        }
+
+        int cooldown;
         if (held.is(Relics.RIFT_COMPASS)) {
+            cooldown = 200; // 10 secondes
             run(p, "effect give @s minecraft:speed 18 2 true");
             run(p, "effect give @s minecraft:night_vision 18 0 true");
-            p.sendSystemMessage(Component.literal("§bLa Boussole des failles révèle le chemin !"));
+            p.sendSystemMessage(Component.literal("§bLa Boussole des failles révèle le chemin ! §7(Recharge : 10 s)"));
         } else if (held.is(Relics.POCKET_SEED)) {
+            cooldown = 240; // 12 secondes
             run(p, "effect give @s minecraft:slow_falling 20 0 true");
             run(p, "effect give @s minecraft:jump_boost 20 3 true");
-            p.sendSystemMessage(Component.literal("§aLa Graine de poche te donne une impulsion aérienne !"));
+            p.sendSystemMessage(Component.literal("§aLa Graine de poche te donne une impulsion aérienne ! §7(Recharge : 12 s)"));
         } else if (held.is(Relics.SPATIAL_FOLD)) {
+            cooldown = 360; // 18 secondes
             run(p, "tp @s ^ ^ ^8");
             run(p, "particle minecraft:portal ~ ~1 ~ 0.7 0.8 0.7 0.05 35 force");
-            p.sendSystemMessage(Component.literal("§5L'espace se plie autour de toi !"));
+            p.sendSystemMessage(Component.literal("§5L'espace se plie autour de toi ! §7(Recharge : 18 s)"));
         } else if (held.is(Relics.PHOENIX_HEART)) {
+            cooldown = 600; // 30 secondes
             run(p, "effect give @s minecraft:regeneration 12 2 true");
             run(p, "effect give @s minecraft:fire_resistance 30 0 true");
-            p.sendSystemMessage(Component.literal("§6Le Cœur du Phénix te protège dans les flammes !"));
+            p.sendSystemMessage(Component.literal("§6Le Cœur du Phénix te protège dans les flammes ! §7(Recharge : 30 s)"));
         } else if (held.is(Relics.UNSTABLE_CUBE)) {
+            cooldown = 160; // 8 secondes
             int roll = (int)(Math.random() * 3);
             if (roll == 0) run(p, "effect give @s minecraft:levitation 3 1 true");
             if (roll == 1) run(p, "effect give @s minecraft:glowing 20 0 true");
             if (roll == 2) run(p, "effect give @s minecraft:slow_falling 15 0 true");
-            p.sendSystemMessage(Component.literal("§dLe Cube instable libère une anomalie aléatoire !"));
+            p.sendSystemMessage(Component.literal("§dLe Cube instable libère une anomalie aléatoire ! §7(Recharge : 8 s)"));
         } else if (held.is(Relics.LUCK_PRISM)) {
+            cooldown = 300; // 15 secondes
             run(p, "effect give @s minecraft:luck 30 2 true");
             run(p, "particle minecraft:happy_villager ~ ~1 ~ 0.6 0.8 0.6 0.1 25 force");
-            p.sendSystemMessage(Component.literal("§eLe Prisme de chance scintille !"));
+            p.sendSystemMessage(Component.literal("§eLe Prisme de chance scintille ! §7(Recharge : 15 s)"));
         } else {
-            p.sendSystemMessage(Component.literal("§cTiens une relique DailyChaos dans ta main."));
             return;
         }
-        held.shrink(1);
+        p.getCooldowns().addCooldown(held, cooldown);
     }
 
     private void triggerEvent(ServerPlayer p) {
