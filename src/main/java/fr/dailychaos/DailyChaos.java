@@ -5,6 +5,12 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.Set;
 import java.util.HashSet;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Properties;
 import java.util.concurrent.ConcurrentHashMap;
 
 import net.fabricmc.api.ModInitializer;
@@ -86,6 +92,8 @@ public final class DailyChaos implements ModInitializer {
     private final Map<UUID, Integer> storyStep = new ConcurrentHashMap<>();
     private final Map<UUID, Integer> questProgress = new ConcurrentHashMap<>();
     private final Map<UUID, BlockPos> bridgeFinish = new ConcurrentHashMap<>();
+    private final Map<UUID, BlockPos> bridgeReturn = new ConcurrentHashMap<>();
+    private boolean questDaysLoaded = false;
     private final Map<UUID, BlockPos> challengeFinish = new ConcurrentHashMap<>();
     private record TemporaryBuild(ServerLevel level, Map<BlockPos, BlockState> blocks, long expiresAt) {}
     private final Map<UUID, TemporaryBuild> temporaryBuilds = new ConcurrentHashMap<>();
@@ -145,16 +153,24 @@ public final class DailyChaos implements ModInitializer {
 
     private void onServerTick(MinecraftServer server) {
         serverTicks++;
-        long day = serverTicks / 24000L;
+        loadQuestDays(server);
+        long day = server.overworld().getDayTime() / 24000L;
         for (var entry : temporaryBuilds.entrySet()) {
             TemporaryBuild build = entry.getValue();
-            if (serverTicks >= build.expiresAt()) cleanupBuild(entry.getKey());
+            if (serverTicks >= build.expiresAt()) {
+                ServerPlayer owner = server.getPlayerList().getPlayer(entry.getKey());
+                BlockPos safeReturn = bridgeReturn.remove(entry.getKey());
+                if (owner != null && safeReturn != null) owner.teleportTo(safeReturn.getX() + 0.5, safeReturn.getY() + 1.0, safeReturn.getZ() + 0.5);
+                cleanupBuild(entry.getKey());
+            }
         }
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             tickWheel(player);
             BlockPos finish = bridgeFinish.get(player.getUUID());
             if (finish != null && player.level() == server.getLevel(player.level().dimension())
                 && player.blockPosition().closerThan(finish, 2.5)) {
+                BlockPos safeReturn = bridgeReturn.remove(player.getUUID());
+                if (safeReturn != null) player.teleportTo(safeReturn.getX() + 0.5, safeReturn.getY() + 1.0, safeReturn.getZ() + 0.5);
                 cleanupBuild(player.getUUID());
                 bridgeFinish.remove(player.getUUID());
                 player.sendSystemMessage(Component.literal("§a§lBRAVO ! Tu as atteint l'autre extrémité du pont !"));
@@ -170,6 +186,7 @@ public final class DailyChaos implements ModInitializer {
             Long previous = lastAnnouncedDay.get(player.getUUID());
             if (previous == null || previous.longValue() != day) {
                 lastAnnouncedDay.put(player.getUUID(), day);
+                saveQuestDays(server);
                 questProgress.put(player.getUUID(), 0);
                 announceQuest(player, day);
             }
@@ -217,6 +234,31 @@ public final class DailyChaos implements ModInitializer {
         }
     }
 
+    private void loadQuestDays(MinecraftServer server) {
+        if (questDaysLoaded) return;
+        questDaysLoaded = true;
+        Path file = server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("data").resolve("dailychaos-days.properties");
+        if (!Files.exists(file)) return;
+        Properties props = new Properties();
+        try (InputStream in = Files.newInputStream(file)) {
+            props.load(in);
+            for (String key : props.stringPropertyNames()) {
+                try { lastAnnouncedDay.put(UUID.fromString(key), Long.parseLong(props.getProperty(key))); }
+                catch (RuntimeException ignored) {}
+            }
+        } catch (IOException e) { LOGGER.warn("Impossible de charger les jours DailyChaos", e); }
+    }
+
+    private void saveQuestDays(MinecraftServer server) {
+        Path file = server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("data").resolve("dailychaos-days.properties");
+        try {
+            Files.createDirectories(file.getParent());
+            Properties props = new Properties();
+            lastAnnouncedDay.forEach((id, value) -> props.setProperty(id.toString(), Long.toString(value)));
+            try (OutputStream out = Files.newOutputStream(file)) { props.store(out, "DailyChaos quest days"); }
+        } catch (IOException e) { LOGGER.warn("Impossible de sauvegarder les jours DailyChaos", e); }
+    }
+
     private void showStatus(ServerPlayer p) {
         p.sendSystemMessage(Component.literal("§5§l✦ DAILYCHAOS ✦"));
         p.sendSystemMessage(Component.literal("§fProgression de l'histoire : §eChapitre " + (storyStep.getOrDefault(p.getUUID(), 0) + 1) + "/5"));
@@ -225,7 +267,7 @@ public final class DailyChaos implements ModInitializer {
     }
 
     private void showQuest(ServerPlayer p) {
-        long day = serverTicks / 24000L;
+        long day = p.getServer().overworld().getDayTime() / 24000L;
         Quest q = QUESTS.get(questIndex(p, day));
         p.sendSystemMessage(Component.literal("§6§l===== JOURNAL DE QUÊTES ====="));
         p.sendSystemMessage(Component.literal("§e" + q.title()));
@@ -245,7 +287,7 @@ public final class DailyChaos implements ModInitializer {
     }
 
     private void completeQuest(ServerPlayer p) {
-        long day = serverTicks / 24000L;
+        long day = p.getServer().overworld().getDayTime() / 24000L;
         if (bridgeFinish.containsKey(p.getUUID()) || challengeFinish.containsKey(p.getUUID())) {
             p.sendSystemMessage(Component.literal("§eTermine le parcours jusqu'à son point d'arrivée : la récompense se débloquera automatiquement."));
             return;
@@ -278,7 +320,7 @@ public final class DailyChaos implements ModInitializer {
     }
 
     private void trackProgress(ServerPlayer p, String action, int amount) {
-        long day = serverTicks / 24000L;
+        long day = p.getServer().overworld().getDayTime() / 24000L;
         if (completedDay.getOrDefault(p.getUUID(), Long.MIN_VALUE) == day) return;
         Quest q = QUESTS.get(questIndex(p, day));
         String title = q.title().toLowerCase();
@@ -355,7 +397,7 @@ public final class DailyChaos implements ModInitializer {
     }
 
     private void failQuest(ServerPlayer p) {
-        long day = serverTicks / 24000L;
+        long day = p.getServer().overworld().getDayTime() / 24000L;
         p.sendSystemMessage(Component.literal("§c§lÉCHEC DU DÉFI ! §7La roue des malus tourne..."));
         int malus = (int)(Math.random() * 4);
         if (malus == 0) run(p, "effect give @s minecraft:slowness 45 0 true");
@@ -405,6 +447,16 @@ public final class DailyChaos implements ModInitializer {
         }
     }
 
+    private boolean isBridgeGap(int dx, int difficulty) {
+        int gaps = 5 + difficulty;
+        for (int i = 0; i < gaps; i++) {
+            int start = 5 + (i * 50) / Math.max(1, gaps - 1);
+            int length = (i % 2 == 0 || difficulty >= 4) ? 3 : 2;
+            if (dx >= start && dx < start + length) return true;
+        }
+        return false;
+    }
+
     private void generateBridge(ServerPlayer p) {
         ServerLevel level = (ServerLevel) p.level();
         int x = p.getBlockX();
@@ -414,10 +466,9 @@ public final class DailyChaos implements ModInitializer {
             p.sendSystemMessage(Component.literal("§cPont annulé : l'espace en hauteur n'est pas entièrement libre. Ta construction n'a pas été modifiée. Éloigne-toi d'un endroit encombré et attends une prochaine tentative."));
             return;
         }
-        int difficulty = difficultyFor(serverTicks / 24000L, p);
-        int gapSize = difficulty <= 2 ? 1 : difficulty <= 4 ? 2 : 3;
+        int difficulty = difficultyFor(p.getServer().overworld().getDayTime() / 24000L, p);
         for (int dx = -30; dx <= 30; dx++) {
-            boolean gap = dx > -27 && dx < 27 && Math.floorMod(dx + 30, 11 - difficulty) < gapSize;
+            boolean gap = isBridgeGap(dx + 30, difficulty);
             if (!gap) for (int dz = -1; dz <= 1; dz++) put(level, x + dx, y, z + dz, Blocks.SPRUCE_PLANKS);
             if (!gap && Math.abs(dx) >= 27) {
                 for (int dz : new int[]{-1, 1}) {
@@ -430,6 +481,7 @@ public final class DailyChaos implements ModInitializer {
             for (int dz = -2; dz <= 2; dz++) put(level, x + dx, y, z + dz, Blocks.SPRUCE_PLANKS);
             put(level, x + dx, y + 1, z, Blocks.LANTERN);
         }
+        bridgeReturn.put(p.getUUID(), p.blockPosition());
         p.teleportTo(x - 29.0, y + 1.0, z + 0.5);
         p.fallDistance = 0.0F;
         BlockPos finish = new BlockPos(x + 30, y + 1, z);
@@ -469,7 +521,7 @@ public final class DailyChaos implements ModInitializer {
         int x = p.getBlockX();
         int z = p.getBlockZ();
         int y = challengeY(p);
-        int difficulty = difficultyFor(serverTicks / 24000L, p);
+        int difficulty = difficultyFor(p.getServer().overworld().getDayTime() / 24000L, p);
         int spacing = difficulty <= 2 ? 3 : 4;
         int length = 12 * spacing + 2;
         if (!areaIsClear(level, x - 3, y, z - 3, x + length + 2, y + 12, z + 3)) {
