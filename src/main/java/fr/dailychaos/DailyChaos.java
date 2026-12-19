@@ -107,7 +107,7 @@ public final class DailyChaos implements ModInitializer {
                 .then(Commands.literal("quete").executes(context -> { showQuest(context.getSource().getPlayerOrException()); return 1; }))
                 .then(Commands.literal("complete").executes(context -> { completeQuest(context.getSource().getPlayerOrException()); return 1; }))
                 .then(Commands.literal("event").executes(context -> { triggerEvent(context.getSource().getPlayerOrException()); return 1; }))
-                .then(Commands.literal("pont").executes(context -> { ServerPlayer p = context.getSource().getPlayerOrException(); currentBuilder = p.getUUID(); temporaryBuilds.remove(p.getUUID()); generateBridge(p); currentBuilder = null; return 1; }))
+                .then(Commands.literal("pont").executes(context -> { ServerPlayer p = context.getSource().getPlayerOrException(); cleanupBuild(p.getUUID()); currentBuilder = p.getUUID(); generateBridge(p); currentBuilder = null; return 1; }))
                 .then(Commands.literal("fail").executes(context -> { failQuest(context.getSource().getPlayerOrException()); return 1; }))
                 .then(Commands.literal("help").executes(context -> {
                     ServerPlayer p = context.getSource().getPlayerOrException();
@@ -441,6 +441,7 @@ public final class DailyChaos implements ModInitializer {
             p.sendSystemMessage(Component.literal("§cTour annulée : l'espace en hauteur est occupé. Aucun bloc n'a été modifié."));
             return;
         }
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) put(level, x + dx, y, z + dz, Blocks.STONE_BRICKS);
         for (int h = 0; h <= 30; h++) {
             for (int dx = -2; dx <= 2; dx++) {
                 for (int dz = -2; dz <= 2; dz++) {
