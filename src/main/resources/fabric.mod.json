@@ -4,11 +4,18 @@
   "version": "${version}",
   "name": "DailyChaos",
   "description": "Quêtes scénarisées, reliques magiques uniques et anomalies imprévisibles.",
-  "authors": ["antoinebub"],
+  "authors": [
+    "antoinebub"
+  ],
   "license": "MIT",
   "environment": "*",
   "entrypoints": {
-    "main": ["fr.dailychaos.DailyChaos"]
+    "main": [
+      "fr.dailychaos.DailyChaos"
+    ],
+    "client": [
+      "fr.dailychaos.client.DailyChaosClient"
+    ]
   },
   "depends": {
     "fabricloader": ">=0.20.1",
