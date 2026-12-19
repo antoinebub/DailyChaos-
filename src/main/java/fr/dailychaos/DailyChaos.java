@@ -413,7 +413,7 @@ public final class DailyChaos implements ModInitializer {
         int difficulty = difficultyFor(serverTicks / 24000L, p);
         int gapSize = difficulty <= 2 ? 1 : difficulty <= 4 ? 2 : 3;
         for (int dx = -30; dx <= 30; dx++) {
-            boolean gap = difficulty >= 2 && dx > -27 && dx < 27 && Math.floorMod(dx + 30, 11 - difficulty) < gapSize;
+            boolean gap = dx > -27 && dx < 27 && Math.floorMod(dx + 30, 11 - difficulty) < gapSize;
             if (!gap) for (int dz = -1; dz <= 1; dz++) put(level, x + dx, y, z + dz, Blocks.SPRUCE_PLANKS);
             if (!gap && Math.abs(dx) >= 27) {
                 for (int dz : new int[]{-1, 1}) {
