@@ -103,7 +103,7 @@ public final class DailyChaos implements ModInitializer {
                 .then(Commands.literal("quete").executes(context -> { showQuest(context.getSource().getPlayerOrException()); return 1; }))
                 .then(Commands.literal("complete").executes(context -> { completeQuest(context.getSource().getPlayerOrException()); return 1; }))
                 .then(Commands.literal("event").executes(context -> { triggerEvent(context.getSource().getPlayerOrException()); return 1; }))
-                .then(Commands.literal("pont").executes(context -> { generateBridge(context.getSource().getPlayerOrException()); return 1; }))
+                .then(Commands.literal("pont").executes(context -> { ServerPlayer p = context.getSource().getPlayerOrException(); currentBuilder = p.getUUID(); temporaryBuilds.remove(p.getUUID()); generateBridge(p); currentBuilder = null; return 1; }))
                 .then(Commands.literal("fail").executes(context -> { failQuest(context.getSource().getPlayerOrException()); return 1; }))
                 .then(Commands.literal("help").executes(context -> {
                     ServerPlayer p = context.getSource().getPlayerOrException();
