@@ -86,6 +86,7 @@ public final class DailyChaos implements ModInitializer {
     private final Map<UUID, Integer> storyStep = new ConcurrentHashMap<>();
     private final Map<UUID, Integer> questProgress = new ConcurrentHashMap<>();
     private final Map<UUID, BlockPos> bridgeFinish = new ConcurrentHashMap<>();
+    private final Map<UUID, BlockPos> challengeFinish = new ConcurrentHashMap<>();
     private record TemporaryBuild(ServerLevel level, Map<BlockPos, BlockState> blocks, long expiresAt) {}
     private final Map<UUID, TemporaryBuild> temporaryBuilds = new ConcurrentHashMap<>();
     private UUID currentBuilder;
@@ -157,6 +158,13 @@ public final class DailyChaos implements ModInitializer {
                 cleanupBuild(player.getUUID());
                 bridgeFinish.remove(player.getUUID());
                 player.sendSystemMessage(Component.literal("§a§lBRAVO ! Tu as atteint l'autre extrémité du pont !"));
+                completeQuest(player);
+            }
+            BlockPos objective = challengeFinish.get(player.getUUID());
+            if (objective != null && player.blockPosition().closerThan(objective, 2.5)) {
+                challengeFinish.remove(player.getUUID());
+                cleanupBuild(player.getUUID());
+                player.sendSystemMessage(Component.literal("§a§lÉPREUVE TERMINÉE ! Bien joué !"));
                 completeQuest(player);
             }
             Long previous = lastAnnouncedDay.get(player.getUUID());
@@ -243,6 +251,7 @@ public final class DailyChaos implements ModInitializer {
         completedDay.put(p.getUUID(), day);
         cleanupBuild(p.getUUID());
         bridgeFinish.remove(p.getUUID());
+        challengeFinish.remove(p.getUUID());
         Quest q = QUESTS.get(questIndex(p, day));
         giveRelic(p, q.reward());
         spinRewardWheel(p, difficultyFor(day, p));
@@ -442,6 +451,9 @@ public final class DailyChaos implements ModInitializer {
             if (h >= 1) put(level, x, y + h, z, Blocks.LADDER);
         }
         for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) put(level, x + dx, y + 31, z + dz, Blocks.GOLD_BLOCK);
+        p.teleportTo(x + 0.5, y + 1.0, z + 0.5);
+        p.fallDistance = 0.0F;
+        challengeFinish.put(p.getUUID(), new BlockPos(x, y + 32, z));
         p.sendSystemMessage(Component.literal("§aTour de 30 blocs générée à Y=" + y + " ! Grimpe jusqu'à la plateforme dorée."));
     }
 
@@ -465,6 +477,9 @@ public final class DailyChaos implements ModInitializer {
                 for (int dz = -halfWidth; dz <= halfWidth; dz++) put(level, px + dx, py, z + dz, Blocks.SMOOTH_STONE);
         }
         for (int dz = -1; dz <= 1; dz++) put(level, x + 12 * spacing, y + (difficulty >= 4 ? 3 : 2), z + dz, Blocks.GOLD_BLOCK);
+        p.teleportTo(x + 0.5, y + 1.0, z + 0.5);
+        p.fallDistance = 0.0F;
+        challengeFinish.put(p.getUUID(), new BlockPos(x + 12 * spacing, y + (difficulty >= 4 ? 3 : 2) + 1, z));
         p.sendSystemMessage(Component.literal("§aParcours de 13 plateformes niveau " + difficulty + "/5 généré à Y=" + y + " ! Rejoins la plateforme dorée tout au bout."));
     }
 
@@ -487,7 +502,12 @@ public final class DailyChaos implements ModInitializer {
             for (int h = 6; h <= 7; h++) put(level, x + dx, y + h, z + dz, Blocks.STONE_BRICKS);
         }
         put(level, x, y + 1, z, Blocks.CHEST);
-        p.sendSystemMessage(Component.literal("§aPetite forteresse générée à Y=" + y + " ! Explore-la et trouve le coffre."));
+        level.setBlock(new BlockPos(x, y + 1, z - 5), Blocks.AIR.defaultBlockState(), 3);
+        level.setBlock(new BlockPos(x, y + 2, z - 5), Blocks.AIR.defaultBlockState(), 3);
+        p.teleportTo(x + 0.5, y + 1.0, z - 4.5);
+        p.fallDistance = 0.0F;
+        challengeFinish.put(p.getUUID(), new BlockPos(x, y + 1, z));
+        p.sendSystemMessage(Component.literal("§aPetite forteresse générée à Y=" + y + " ! Entre et trouve le coffre au centre."));
     }
 
     private void generateMaze(ServerPlayer p) {
@@ -502,14 +522,14 @@ public final class DailyChaos implements ModInitializer {
         for (int dx = -12; dx <= 12; dx++) for (int dz = -12; dz <= 12; dz++) put(level, x + dx, y, z + dz, Blocks.STONE_BRICKS);
         for (int dx = -12; dx <= 12; dx++) {
             for (int h = 1; h <= 2; h++) {
-                put(level, x + dx, y + h, z - 12, Blocks.STONE_BRICKS);
-                put(level, x + dx, y + h, z + 12, Blocks.STONE_BRICKS);
+                if (dx != -11) put(level, x + dx, y + h, z - 12, Blocks.STONE_BRICKS);
+                if (dx != 11) put(level, x + dx, y + h, z + 12, Blocks.STONE_BRICKS);
             }
         }
         for (int dz = -12; dz <= 12; dz++) {
             for (int h = 1; h <= 2; h++) {
                 put(level, x - 12, y + h, z + dz, Blocks.STONE_BRICKS);
-                put(level, x + 12, y + h, z + dz, Blocks.STONE_BRICKS);
+                if (dz != 11) put(level, x + 12, y + h, z + dz, Blocks.STONE_BRICKS);
             }
         }
         for (int h = 1; h <= 2; h++) {
@@ -519,6 +539,9 @@ public final class DailyChaos implements ModInitializer {
         }
         put(level, x - 11, y + 1, z - 11, Blocks.EMERALD_BLOCK);
         put(level, x + 11, y + 1, z + 11, Blocks.GOLD_BLOCK);
+        p.teleportTo(x - 11.0, y + 1.0, z - 11.0);
+        p.fallDistance = 0.0F;
+        challengeFinish.put(p.getUUID(), new BlockPos(x + 11, y + 1, z + 11));
         p.sendSystemMessage(Component.literal("§aGrand labyrinthe 25×25 généré à Y=" + y + " ! Départ : émeraude, sortie : or."));
         p.sendSystemMessage(Component.literal("§7La zone a été vérifiée avant construction : aucun bloc existant n'a été remplacé."));
     }
