@@ -15,14 +15,14 @@ Un mod Minecraft Java/Fabric centré sur les quêtes quotidiennes, les anomalies
   - **Cœur du Phénix** : régénération et résistance au feu.
   - **Cube instable** : effet aléatoire.
   - **Prisme de chance** : effet de chance et particules.
-- Les reliques sont consommées lors de leur activation.
+- Les reliques s'activent au clic droit et sont réutilisables.
+- Chaque relique possède son propre cooldown : Cube instable 8 s, Boussole 10 s, Graine 12 s, Prisme 15 s, Pli spatial 18 s, Cœur du Phénix 30 s.
 
 ## Commandes
 
 - `/dailychaos` : tableau de bord.
 - `/dailychaos quete` : journal et objectif du jour.
 - `/dailychaos complete` : valider la quête (déclaration sur l'honneur).
-- `/dailychaos use` : activer la relique tenue dans la main principale.
 - `/dailychaos event` : déclencher une anomalie de test.
 - `/dailychaos help` : aide.
 
@@ -36,6 +36,6 @@ Télécharge l'artefact `DailyChaos` d'une compilation réussie et place le JAR 
 
 ## Notes de développement
 
-Les six reliques ont leurs propres identifiants d'objets DailyChaos. Les définitions de modèles utilisent temporairement des modèles d'objets Minecraft existants ; des textures originales pourront les remplacer ensuite.
+Les six reliques ont leurs propres identifiants d'objets DailyChaos. Elles s'activent avec un clic droit et déclenchent un cooldown individuel affiché par l'interface vanilla. Les définitions de modèles utilisent temporairement des modèles d'objets Minecraft existants ; des textures originales pourront les remplacer ensuite.
 
 La validation de quête est manuelle pour le moment : le mod ne vérifie pas automatiquement chaque objectif. La progression d'histoire actuelle est conservée en mémoire pendant la session du serveur.
