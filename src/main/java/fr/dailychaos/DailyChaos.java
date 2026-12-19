@@ -80,6 +80,7 @@ public final class DailyChaos implements ModInitializer {
     private final Map<UUID, Long> completedDay = new ConcurrentHashMap<>();
     private final Map<UUID, Integer> storyStep = new ConcurrentHashMap<>();
     private final Map<UUID, Integer> questProgress = new ConcurrentHashMap<>();
+    private final Map<UUID, BlockPos> bridgeFinish = new ConcurrentHashMap<>();
     private long serverTicks;
     private long nextEventTick = 12000L;
 
@@ -133,6 +134,13 @@ public final class DailyChaos implements ModInitializer {
         serverTicks++;
         long day = serverTicks / 24000L;
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            BlockPos finish = bridgeFinish.get(player.getUUID());
+            if (finish != null && player.level() == server.getLevel(player.level().dimension())
+                && player.blockPosition().closerThan(finish, 2.5)) {
+                bridgeFinish.remove(player.getUUID());
+                player.sendSystemMessage(Component.literal("§a§lBRAVO ! Tu as atteint l'autre extrémité du pont !"));
+                completeQuest(player);
+            }
             Long previous = lastAnnouncedDay.get(player.getUUID());
             if (previous == null || previous.longValue() != day) {
                 lastAnnouncedDay.put(player.getUUID(), day);
@@ -341,8 +349,12 @@ public final class DailyChaos implements ModInitializer {
         }
         p.teleportTo(level, x - 11.0, y + 1.0, z + 0.5);
         p.fallDistance = 0.0F;
-        p.sendSystemMessage(Component.literal("§aPont suspendu généré à la hauteur Y=" + y + " ! Tu as été téléporté au début du pont. Traverse jusqu'à l'autre plateforme."));
-        p.sendSystemMessage(Component.literal("§7La zone a été vérifiée avant construction : aucun bloc existant n'a été remplacé."));
+        BlockPos finish = new BlockPos(x + 12, y + 1, z);
+        bridgeFinish.put(p.getUUID(), finish);
+        p.teleportTo(level, x - 11.0, y + 1.0, z + 0.5);
+        p.fallDistance = 0.0F;
+        p.sendSystemMessage(Component.literal("§aPont suspendu généré à Y=" + y + " ! Tu es téléporté au DÉBUT du pont."));
+        p.sendSystemMessage(Component.literal("§eTraverse-le jusqu'à l'autre plateforme : tu seras détecté automatiquement à l'arrivée et la quête sera validée."));
     }
 
     private void generateTower(ServerPlayer p) {
