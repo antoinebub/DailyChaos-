@@ -38,7 +38,24 @@ public final class DailyChaos implements ModInitializer {
         new Quest("Le labyrinthe", "Crée un mini-labyrinthe et trouve sa sortie.", "Graine de poche"),
         new Quest("Le voyageur", "Visite trois villages différents.", "Pli spatial"),
         new Quest("La nuit étrange", "Passe une nuit loin de ton abri habituel.", "Boussole des failles"),
-        new Quest("Le musée", "Expose cinq objets dans une salle dédiée.", "Prisme de chance")
+        new Quest("Le musée", "Expose cinq objets dans une salle dédiée.", "Prisme de chance"),
+        new Quest("Le labyrinthe vivant", "Traverse le labyrinthe généré près de toi.", "Graine de poche"),
+        new Quest("La tour express", "Atteins le sommet de la tour générée.", "Boussole des failles"),
+        new Quest("Le pont suspendu", "Traverse le pont généré sans tomber.", "Pli spatial"),
+        new Quest("Chasseur de monstres", "Survis à une vague de monstres.", "Cœur du Phénix"),
+        new Quest("Défense de l'avant-poste", "Repousse les monstres près de l'avant-poste.", "Cube instable"),
+        new Quest("Le parcours des sauts", "Termine le parcours généré.", "Graine de poche"),
+        new Quest("Explorateur des cavernes", "Trouve une grotte et rapporte du minerai.", "Prisme de chance"),
+        new Quest("La livraison express", "Apporte du pain et du fer à un villageois.", "Boussole des failles"),
+        new Quest("Le survivant", "Passe une nuit dehors sans dormir.", "Cœur du Phénix"),
+        new Quest("Le mineur prudent", "Récupère du charbon, du cuivre et du fer.", "Prisme de chance"),
+        new Quest("Le botaniste", "Récolte quatre plantes ou cultures différentes.", "Graine de poche"),
+        new Quest("Le gardien du trésor", "Trouve un coffre dans une structure.", "Pli spatial"),
+        new Quest("La course contre-la-montre", "Atteins le point lumineux indiqué par les particules.", "Boussole des failles"),
+        new Quest("Le défi du ravin", "Traverse un ravin et reviens vivant.", "Cœur du Phénix"),
+        new Quest("Le collectionneur rare", "Récupère un objet peu commun.", "Prisme de chance"),
+        new Quest("La petite forteresse", "Explore la forteresse générée.", "Cube instable"),
+        new Quest("Le veilleur", "Reste dans la zone de défi jusqu'à la fin de la vague.", "Cœur du Phénix")
     );
     private static final List<String> WEEKLY = List.of(
         "Construis une base secondaire dans un biome éloigné.",
@@ -70,6 +87,7 @@ public final class DailyChaos implements ModInitializer {
                 .then(Commands.literal("quete").executes(context -> { showQuest(context.getSource().getPlayerOrException()); return 1; }))
                 .then(Commands.literal("complete").executes(context -> { completeQuest(context.getSource().getPlayerOrException()); return 1; }))
                 .then(Commands.literal("event").executes(context -> { triggerEvent(context.getSource().getPlayerOrException()); return 1; }))
+                .then(Commands.literal("fail").executes(context -> { failQuest(context.getSource().getPlayerOrException()); return 1; }))
                 .then(Commands.literal("help").executes(context -> {
                     ServerPlayer p = context.getSource().getPlayerOrException();
                     p.sendSystemMessage(Component.literal("§6§lDailyChaos - Guide"));
@@ -77,6 +95,7 @@ public final class DailyChaos implements ModInitializer {
                     p.sendSystemMessage(Component.literal("§e/dailychaos quete §7- quête du jour"));
                     p.sendSystemMessage(Component.literal("§e/dailychaos complete §7- valider la quête (sur l'honneur)"));
                     p.sendSystemMessage(Component.literal("§e/dailychaos event §7- tester un événement"));
+                    p.sendSystemMessage(Component.literal("§e/dailychaos fail §7- déclarer un échec et recevoir un malus"));
                     return 1;
                 }))
             )
@@ -121,7 +140,9 @@ public final class DailyChaos implements ModInitializer {
         Quest q = QUESTS.get(questIndex(p, day));
         p.sendSystemMessage(Component.literal("§6§l[DAILYCHAOS] §eNouvelle quête : " + q.title()));
         p.sendSystemMessage(Component.literal("§f" + q.objective()));
-        p.sendSystemMessage(Component.literal("§7Récompense possible : §d" + q.reward()));
+        p.sendSystemMessage(Component.literal("§7Récompense de base : §d" + q.reward()));
+        p.sendSystemMessage(Component.literal("§7Difficulté : §e" + difficultyFor(day) + "/5"));
+        if (q.title().contains("labyrinthe")) generateMaze(p);
         p.sendSystemMessage(Component.literal("§7Tape §e/dailychaos quete §7pour le journal."));
         if (Math.floorMod(day, 7L) == 6L) {
             String special = WEEKLY.get(Math.floorMod((int)(day / 7L), WEEKLY.size()));
@@ -142,7 +163,8 @@ public final class DailyChaos implements ModInitializer {
         p.sendSystemMessage(Component.literal("§6§l===== JOURNAL DE QUÊTES ====="));
         p.sendSystemMessage(Component.literal("§e" + q.title()));
         p.sendSystemMessage(Component.literal("§fObjectif : " + q.objective()));
-        p.sendSystemMessage(Component.literal("§dRécompense : " + q.reward()));
+        p.sendSystemMessage(Component.literal("§dRécompense de base : " + q.reward()));
+        p.sendSystemMessage(Component.literal("§7Difficulté : §e" + difficultyFor(day) + "/5"));
         if (completedDay.getOrDefault(p.getUUID(), Long.MIN_VALUE) == day) {
             p.sendSystemMessage(Component.literal("§aQuête terminée aujourd'hui."));
         } else {
@@ -164,6 +186,8 @@ public final class DailyChaos implements ModInitializer {
         completedDay.put(p.getUUID(), day);
         Quest q = QUESTS.get(questIndex(p, day));
         giveRelic(p, q.reward());
+        spinRewardWheel(p, difficultyFor(day));
+        if (q.title().toLowerCase().contains("monstres") || q.title().toLowerCase().contains("chasseur") || q.title().toLowerCase().contains("défense")) giveChallengeGear(p, difficultyFor(day));
         int step = storyStep.getOrDefault(p.getUUID(), 0) + 1;
         if (step >= 5) {
             storyStep.put(p.getUUID(), 0);
@@ -177,6 +201,78 @@ public final class DailyChaos implements ModInitializer {
             giveRelic(p, "Cube instable");
             p.sendSystemMessage(Component.literal("§dRécompense épique hebdomadaire débloquée !"));
         }
+    }
+
+    private int difficultyFor(long day) {
+        return 1 + (int)Math.floorMod(day / 3L, 5L);
+    }
+
+    private void spinRewardWheel(ServerPlayer p, int difficulty) {
+        p.sendSystemMessage(Component.literal("§6§l✦ LA ROUE DAILYCHAOS TOURNE... ✦"));
+        String[] prizes = difficulty >= 5
+            ? new String[]{"Cœur du Phénix", "Cube instable", "Pli spatial", "Prisme de chance", "Boussole des failles"}
+            : difficulty >= 3
+                ? new String[]{"Prisme de chance", "Graine de poche", "Boussole des failles", "Pli spatial", "8 diamants"}
+                : new String[]{"Graine de poche", "Prisme de chance", "16 fers", "8 ors", "Boussole des failles"};
+        int roll = (int)(Math.random() * prizes.length);
+        for (int i = 0; i < 3; i++) p.sendSystemMessage(Component.literal("§e" + (i == 2 ? "➤ " : "• ") + prizes[(roll + i) % prizes.length]));
+        String prize = prizes[roll];
+        if (prize.endsWith("diamants")) run(p, "give @s minecraft:diamond 8");
+        else if (prize.endsWith("fers")) run(p, "give @s minecraft:iron_ingot 16");
+        else if (prize.endsWith("ors")) run(p, "give @s minecraft:gold_ingot 8");
+        else giveRelic(p, prize);
+        p.sendSystemMessage(Component.literal("§aLa roue s'arrête sur : §e§l" + prize + " §a!"));
+    }
+
+    private void giveChallengeGear(ServerPlayer p, int difficulty) {
+        if (difficulty <= 2) {
+            run(p, "give @s minecraft:iron_sword");
+            run(p, "give @s minecraft:shield");
+            run(p, "give @s minecraft:iron_helmet");
+        } else if (difficulty <= 4) {
+            run(p, "give @s minecraft:iron_sword");
+            run(p, "give @s minecraft:iron_chestplate");
+            run(p, "give @s minecraft:shield");
+            run(p, "give @s minecraft:cooked_beef 8");
+        } else {
+            run(p, "give @s minecraft:diamond_sword");
+            run(p, "give @s minecraft:diamond_helmet");
+            run(p, "give @s minecraft:diamond_chestplate");
+            run(p, "give @s minecraft:golden_apple");
+            run(p, "give @s minecraft:cooked_beef 16");
+        }
+    }
+
+    private void failQuest(ServerPlayer p) {
+        long day = serverTicks / 24000L;
+        p.sendSystemMessage(Component.literal("§c§lÉCHEC DU DÉFI ! §7La roue des malus tourne..."));
+        int malus = (int)(Math.random() * 4);
+        if (malus == 0) run(p, "effect give @s minecraft:slowness 45 0 true");
+        else if (malus == 1) run(p, "effect give @s minecraft:weakness 45 0 true");
+        else if (malus == 2) run(p, "effect give @s minecraft:mining_fatigue 35 0 true");
+        else run(p, "clear @s minecraft:gold_ingot");
+        p.sendSystemMessage(Component.literal("§cMalus appliqué. Réessaie au prochain défi !"));
+    }
+
+    private void generateMaze(ServerPlayer p) {
+        p.sendSystemMessage(Component.literal("§ePréparation d'une zone de labyrinthe de 17×7×17 blocs autour de toi."));
+        p.sendSystemMessage(Component.literal("§cAttention : cette petite zone sera vidée pour construire le labyrinthe. Éloigne-toi de tes constructions avant le défi !"));
+        run(p, "fill ~-8 ~ ~-8 ~8 ~6 ~8 air");
+        run(p, "fill ~-8 ~-1 ~-8 ~8 ~-1 ~8 stone");
+        run(p, "fill ~-8 ~ ~-8 ~8 ~2 ~-8 stone_bricks");
+        run(p, "fill ~-8 ~ ~8 ~8 ~2 ~8 stone_bricks");
+        run(p, "fill ~-8 ~ ~-8 ~-8 ~2 ~8 stone_bricks");
+        run(p, "fill ~8 ~ ~-8 ~8 ~2 ~8 stone_bricks");
+        run(p, "fill ~-4 ~ ~-7 ~-4 ~2 ~5 stone_bricks");
+        run(p, "fill ~0 ~ ~-5 ~0 ~2 ~7 stone_bricks");
+        run(p, "fill ~4 ~ ~-7 ~4 ~2 ~5 stone_bricks");
+        run(p, "fill ~-7 ~ ~-2 ~-5 ~2 ~-2 stone_bricks");
+        run(p, "fill ~-3 ~ ~3 ~-1 ~2 ~3 stone_bricks");
+        run(p, "fill ~1 ~ ~-1 ~3 ~2 ~-1 stone_bricks");
+        run(p, "fill ~5 ~ ~2 ~7 ~2 ~2 stone_bricks");
+        run(p, "setblock ~-7 ~ ~-7 emerald_block");
+        run(p, "setblock ~7 ~ ~7 gold_block");
+        p.sendSystemMessage(Component.literal("§aLabyrinthe généré ! Départ : bloc émeraude. Sortie : bloc d'or."));
     }
 
     private void giveRelic(ServerPlayer p, String name) {
