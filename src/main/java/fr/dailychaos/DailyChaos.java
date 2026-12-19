@@ -339,8 +339,10 @@ public final class DailyChaos implements ModInitializer {
             for (int dz = -2; dz <= 2; dz++) put(level, x + dx, y, z + dz, Blocks.SPRUCE_PLANKS);
             put(level, x + dx, y + 1, z, Blocks.LANTERN);
         }
-        p.sendSystemMessage(Component.literal("§aPont suspendu généré à la hauteur Y=" + y + " ! §eDépart : " + (x - 12) + ", " + y + ", " + z + " — traverse jusqu'à l'autre plateforme."));
-        p.sendSystemMessage(Component.literal("§7Le pont est construit au-dessus de toi, sans remplacer de blocs existants."));
+        p.teleportTo(level, x - 11.0, y + 1.0, z + 0.5);
+        p.fallDistance = 0.0F;
+        p.sendSystemMessage(Component.literal("§aPont suspendu généré à la hauteur Y=" + y + " ! Tu as été téléporté au début du pont. Traverse jusqu'à l'autre plateforme."));
+        p.sendSystemMessage(Component.literal("§7La zone a été vérifiée avant construction : aucun bloc existant n'a été remplacé."));
     }
 
     private void generateTower(ServerPlayer p) {
