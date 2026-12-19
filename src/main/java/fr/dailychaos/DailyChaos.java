@@ -417,8 +417,6 @@ public final class DailyChaos implements ModInitializer {
         p.fallDistance = 0.0F;
         BlockPos finish = new BlockPos(x + 30, y + 1, z);
         bridgeFinish.put(p.getUUID(), finish);
-        p.teleportTo(x - 11.0, y + 1.0, z + 0.5);
-        p.fallDistance = 0.0F;
         p.sendSystemMessage(Component.literal("§aPont suspendu de 60 blocs généré à Y=" + y + " ! Tu es téléporté au DÉBUT."));
         p.sendSystemMessage(Component.literal("§eDifficulté " + difficulty + "/5 : parcours long avec des séries de trous de 1 à 3 blocs. Garde ton élan !"));
     }
@@ -438,7 +436,8 @@ public final class DailyChaos implements ModInitializer {
                     if (Math.abs(dx) == 2 || Math.abs(dz) == 2) put(level, x + dx, y + h, z + dz, Blocks.STONE_BRICKS);
                 }
             }
-            if (h % 3 == 0) put(level, x, y + h, z, Blocks.LADDER);
+            put(level, x, y + h, z + 1, Blocks.STONE_BRICKS);
+            if (h >= 1) put(level, x, y + h, z, Blocks.LADDER);
         }
         for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) put(level, x + dx, y + 31, z + dz, Blocks.GOLD_BLOCK);
         p.sendSystemMessage(Component.literal("§aTour de 30 blocs générée à Y=" + y + " ! Grimpe jusqu'à la plateforme dorée."));
@@ -450,7 +449,7 @@ public final class DailyChaos implements ModInitializer {
         int z = p.getBlockZ();
         int y = challengeY(p);
         int difficulty = difficultyFor(serverTicks / 24000L, p);
-        int spacing = difficulty <= 2 ? 3 : difficulty <= 4 ? 4 : 5;
+        int spacing = difficulty <= 2 ? 3 : 4;
         int length = 12 * spacing + 2;
         if (!areaIsClear(level, x - 3, y, z - 3, x + length + 2, y + 12, z + 3)) {
             p.sendSystemMessage(Component.literal("§cParcours annulé : l'espace nécessaire n'est pas libre. Aucun bloc n'a été modifié."));
@@ -458,7 +457,7 @@ public final class DailyChaos implements ModInitializer {
         }
         for (int i = 0; i < 13; i++) {
             int px = x + i * spacing;
-            int py = y + (i % (difficulty >= 4 ? 4 : 3)) * (difficulty >= 4 ? 3 : 2);
+            int py = y + (i % 3) * (difficulty >= 4 ? 2 : 1);
             int halfWidth = difficulty >= 3 ? 0 : 1;
             for (int dx = 0; dx < (difficulty >= 4 ? 1 : 2); dx++)
                 for (int dz = -halfWidth; dz <= halfWidth; dz++) put(level, px + dx, py, z + dz, Blocks.SMOOTH_STONE);
