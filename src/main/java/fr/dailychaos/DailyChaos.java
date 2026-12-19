@@ -115,7 +115,7 @@ public final class DailyChaos implements ModInitializer {
                 .then(Commands.literal("quete").executes(context -> { showQuest(context.getSource().getPlayerOrException()); return 1; }))
                 .then(Commands.literal("complete").executes(context -> { completeQuest(context.getSource().getPlayerOrException()); return 1; }))
                 .then(Commands.literal("event").executes(context -> { triggerEvent(context.getSource().getPlayerOrException()); return 1; }))
-                .then(Commands.literal("pont").executes(context -> { ServerPlayer p = context.getSource().getPlayerOrException(); cleanupBuild(p.getUUID()); bridgeFinish.remove(p.getUUID()); challengeFinish.remove(p.getUUID()); currentBuilder = p.getUUID(); generateBridge(p); currentBuilder = null; return 1; }))
+                .then(Commands.literal("pont").executes(context -> { ServerPlayer p = context.getSource().getPlayerOrException(); BlockPos oldReturn = bridgeReturn.remove(p.getUUID()); if (oldReturn != null) p.teleportTo(oldReturn.getX() + 0.5, oldReturn.getY() + 1.0, oldReturn.getZ() + 0.5); cleanupBuild(p.getUUID()); bridgeFinish.remove(p.getUUID()); challengeFinish.remove(p.getUUID()); currentBuilder = p.getUUID(); generateBridge(p); currentBuilder = null; return 1; }))
                 .then(Commands.literal("fail").executes(context -> { failQuest(context.getSource().getPlayerOrException()); return 1; }))
                 .then(Commands.literal("help").executes(context -> {
                     ServerPlayer p = context.getSource().getPlayerOrException();
@@ -217,6 +217,8 @@ public final class DailyChaos implements ModInitializer {
         p.sendSystemMessage(Component.literal("§7Récompense de base : §d" + q.reward()));
         p.sendSystemMessage(Component.literal("§7Difficulté : §e" + difficultyFor(day, p) + "/5"));
         String title = q.title().toLowerCase();
+        BlockPos oldReturn = bridgeReturn.remove(p.getUUID());
+        if (oldReturn != null) p.teleportTo(oldReturn.getX() + 0.5, oldReturn.getY() + 1.0, oldReturn.getZ() + 0.5);
         currentBuilder = p.getUUID();
         cleanupBuild(p.getUUID());
         bridgeFinish.remove(p.getUUID());
@@ -431,7 +433,7 @@ public final class DailyChaos implements ModInitializer {
                 TemporaryBuild old = temporaryBuilds.get(currentBuilder);
                 Map<BlockPos, BlockState> tracked = old == null ? new ConcurrentHashMap<>() : old.blocks();
                 tracked.put(pos.immutable(), placed);
-                temporaryBuilds.put(currentBuilder, new TemporaryBuild(level, tracked, serverTicks + 24000L * 15L));
+                temporaryBuilds.put(currentBuilder, new TemporaryBuild(level, tracked, serverTicks + 20L * 60L * 15L));
             }
         }
     }
