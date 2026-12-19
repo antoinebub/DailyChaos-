@@ -246,6 +246,10 @@ public final class DailyChaos implements ModInitializer {
 
     private void completeQuest(ServerPlayer p) {
         long day = serverTicks / 24000L;
+        if (bridgeFinish.containsKey(p.getUUID()) || challengeFinish.containsKey(p.getUUID())) {
+            p.sendSystemMessage(Component.literal("§eTermine le parcours jusqu'à son point d'arrivée : la récompense se débloquera automatiquement."));
+            return;
+        }
         if (completedDay.getOrDefault(p.getUUID(), Long.MIN_VALUE) == day) {
             p.sendSystemMessage(Component.literal("§cTu as déjà terminé la quête du jour."));
             return;
