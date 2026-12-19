@@ -1,20 +1,41 @@
 # DailyChaos
 
-Mod Minecraft Java avec Fabric : un défi différent chaque jour, des événements surprises et des récompenses.
+Un mod Minecraft Java/Fabric centré sur les quêtes quotidiennes, les anomalies imprévisibles et les reliques magiques uniques.
 
-## Fonctionnalités
-- Défi quotidien annoncé automatiquement à chaque nouveau jour Minecraft.
-- 15 défis de base avec une sélection déterministe par joueur et par jour.
-- Défi hebdomadaire spécial.
-- Événements surprises annoncés automatiquement à intervalles variables.
-- Commandes : `/dailychaos`, `/dailychaos defi`, `/dailychaos complete`, `/dailychaos event`, `/dailychaos help`.
-- Récompense de validation : 3 émeraudes ; bonus de 1 diamant le jour du défi hebdomadaire.
+## Contenu
+
+- 12 quêtes quotidiennes scénarisées.
+- 4 quêtes épiques hebdomadaires.
+- Progression d'une histoire en 5 chapitres.
+- Anomalies aléatoires qui surviennent pendant la partie.
+- 6 véritables objets enregistrés sous l'identifiant `dailychaos` :
+  - **Boussole des failles** : vitesse et vision nocturne.
+  - **Graine de poche** : saut amélioré et chute ralentie.
+  - **Pli spatial** : petit déplacement instantané vers l'avant.
+  - **Cœur du Phénix** : régénération et résistance au feu.
+  - **Cube instable** : effet aléatoire.
+  - **Prisme de chance** : effet de chance et particules.
+- Les reliques sont consommées lors de leur activation.
+
+## Commandes
+
+- `/dailychaos` : tableau de bord.
+- `/dailychaos quete` : journal et objectif du jour.
+- `/dailychaos complete` : valider la quête (déclaration sur l'honneur).
+- `/dailychaos use` : activer la relique tenue dans la main principale.
+- `/dailychaos event` : déclencher une anomalie de test.
+- `/dailychaos help` : aide.
 
 ## Compilation
-Le workflow GitHub Actions compile le mod à chaque push sur `main` et publie le JAR comme artefact dans l'exécution Actions.
+
+Le workflow GitHub Actions compile le mod à chaque push sur `main` et publie le JAR comme artefact de l'exécution Actions.
 
 ## Installation
-Récupère le fichier JAR de l'artefact GitHub Actions, puis place-le dans le dossier `mods` de ton instance Minecraft Fabric correspondant exactement aux versions configurées dans `gradle.properties`.
 
-## Note
-La commande `/dailychaos complete` distribue la récompense sur déclaration du joueur ; le mod ne vérifie pas automatiquement que l'objectif du défi a été accompli.
+Télécharge l'artefact `DailyChaos` d'une compilation réussie et place le JAR dans le dossier `mods` d'une instance Fabric Minecraft 26.4.1 avec Fabric API.
+
+## Notes de développement
+
+Les six reliques ont leurs propres identifiants d'objets DailyChaos. Les définitions de modèles utilisent temporairement des modèles d'objets Minecraft existants ; des textures originales pourront les remplacer ensuite.
+
+La validation de quête est manuelle pour le moment : le mod ne vérifie pas automatiquement chaque objectif. La progression d'histoire actuelle est conservée en mémoire pendant la session du serveur.
