@@ -273,7 +273,7 @@ public final class DailyChaos implements ModInitializer {
     }
 
     private void showQuest(ServerPlayer p) {
-        long day = ((ServerLevel) p.level()).getServer().overworld().getLevelData().getDayTime() / 24000L;
+        long day = serverTicks / 24000L;
         Quest q = QUESTS.get(questIndex(p, day));
         p.sendSystemMessage(Component.literal("§6§l===== JOURNAL DE QUÊTES ====="));
         p.sendSystemMessage(Component.literal("§e" + q.title()));
@@ -293,7 +293,7 @@ public final class DailyChaos implements ModInitializer {
     }
 
     private void completeQuest(ServerPlayer p) {
-        long day = ((ServerLevel) p.level()).getServer().overworld().getLevelData().getDayTime() / 24000L;
+        long day = serverTicks / 24000L;
         if (bridgeFinish.containsKey(p.getUUID()) || challengeFinish.containsKey(p.getUUID())) {
             p.sendSystemMessage(Component.literal("§eTermine le parcours jusqu'à son point d'arrivée : la récompense se débloquera automatiquement."));
             return;
@@ -326,7 +326,7 @@ public final class DailyChaos implements ModInitializer {
     }
 
     private void trackProgress(ServerPlayer p, String action, int amount) {
-        long day = ((ServerLevel) p.level()).getServer().overworld().getLevelData().getDayTime() / 24000L;
+        long day = serverTicks / 24000L;
         if (completedDay.getOrDefault(p.getUUID(), Long.MIN_VALUE) == day) return;
         Quest q = QUESTS.get(questIndex(p, day));
         String title = q.title().toLowerCase();
@@ -403,7 +403,7 @@ public final class DailyChaos implements ModInitializer {
     }
 
     private void failQuest(ServerPlayer p) {
-        long day = ((ServerLevel) p.level()).getServer().overworld().getLevelData().getDayTime() / 24000L;
+        long day = serverTicks / 24000L;
         p.sendSystemMessage(Component.literal("§c§lÉCHEC DU DÉFI ! §7La roue des malus tourne..."));
         int malus = (int)(Math.random() * 4);
         if (malus == 0) run(p, "effect give @s minecraft:slowness 45 0 true");
@@ -472,7 +472,7 @@ public final class DailyChaos implements ModInitializer {
             p.sendSystemMessage(Component.literal("§cPont annulé : l'espace en hauteur n'est pas entièrement libre. Ta construction n'a pas été modifiée. Éloigne-toi d'un endroit encombré et attends une prochaine tentative."));
             return;
         }
-        int difficulty = difficultyFor(((ServerLevel) p.level()).getServer().overworld().getLevelData().getDayTime() / 24000L, p);
+        int difficulty = difficultyFor(serverTicks / 24000L, p);
         for (int dx = -30; dx <= 30; dx++) {
             boolean gap = isBridgeGap(dx + 30, difficulty);
             if (!gap) for (int dz = -1; dz <= 1; dz++) put(level, x + dx, y, z + dz, Blocks.SPRUCE_PLANKS);
@@ -527,7 +527,7 @@ public final class DailyChaos implements ModInitializer {
         int x = p.getBlockX();
         int z = p.getBlockZ();
         int y = challengeY(p);
-        int difficulty = difficultyFor(((ServerLevel) p.level()).getServer().overworld().getLevelData().getDayTime() / 24000L, p);
+        int difficulty = difficultyFor(serverTicks / 24000L, p);
         int spacing = difficulty <= 2 ? 3 : 4;
         int length = 12 * spacing + 2;
         if (!areaIsClear(level, x - 3, y, z - 3, x + length + 2, y + 12, z + 3)) {
