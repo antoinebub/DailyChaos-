@@ -9,9 +9,9 @@ public final class DailyChaosClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         ClientPlayNetworking.registerGlobalReceiver(WheelPayload.TYPE, (payload, context) ->
-            context.client().execute(() -> context.client().setScreen(
+            context.client().execute(() -> context.client().setScreenAndShow(
                 new WheelScreen(payload.prizes().split("\\|"), payload.selected(), payload.durationTicks())
-            ))
+            )
         );
     }
 }
