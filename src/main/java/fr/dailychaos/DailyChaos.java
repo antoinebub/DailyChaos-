@@ -107,7 +107,7 @@ public final class DailyChaos implements ModInitializer {
                 .then(Commands.literal("quete").executes(context -> { showQuest(context.getSource().getPlayerOrException()); return 1; }))
                 .then(Commands.literal("complete").executes(context -> { completeQuest(context.getSource().getPlayerOrException()); return 1; }))
                 .then(Commands.literal("event").executes(context -> { triggerEvent(context.getSource().getPlayerOrException()); return 1; }))
-                .then(Commands.literal("pont").executes(context -> { ServerPlayer p = context.getSource().getPlayerOrException(); cleanupBuild(p.getUUID()); currentBuilder = p.getUUID(); generateBridge(p); currentBuilder = null; return 1; }))
+                .then(Commands.literal("pont").executes(context -> { ServerPlayer p = context.getSource().getPlayerOrException(); cleanupBuild(p.getUUID()); bridgeFinish.remove(p.getUUID()); challengeFinish.remove(p.getUUID()); currentBuilder = p.getUUID(); generateBridge(p); currentBuilder = null; return 1; }))
                 .then(Commands.literal("fail").executes(context -> { failQuest(context.getSource().getPlayerOrException()); return 1; }))
                 .then(Commands.literal("help").executes(context -> {
                     ServerPlayer p = context.getSource().getPlayerOrException();
@@ -202,6 +202,8 @@ public final class DailyChaos implements ModInitializer {
         String title = q.title().toLowerCase();
         currentBuilder = p.getUUID();
         cleanupBuild(p.getUUID());
+        bridgeFinish.remove(p.getUUID());
+        challengeFinish.remove(p.getUUID());
         if (title.contains("labyrinthe vivant")) generateMaze(p);
         else if (title.contains("pont suspendu")) generateBridge(p);
         else if (title.contains("tour express")) generateTower(p);
