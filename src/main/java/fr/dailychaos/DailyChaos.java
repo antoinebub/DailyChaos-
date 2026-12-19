@@ -9,11 +9,9 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.commands.Commands;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -61,6 +59,7 @@ public final class DailyChaos implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        Relics.initialize();
         LOGGER.info("DailyChaos : reliques, quêtes et anomalies activées !");
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
             dispatcher.register(Commands.literal("dailychaos")
@@ -173,55 +172,49 @@ public final class DailyChaos implements ModInitializer {
     }
 
     private void giveRelic(ServerPlayer p, String name) {
-        Item base = switch (name) {
-            case "Boussole des failles" -> Items.COMPASS;
-            case "Graine de poche" -> Items.FIREWORK_STAR;
-            case "Pli spatial" -> Items.ENDER_EYE;
-            case "Cœur du Phénix" -> Items.AMETHYST_SHARD;
-            case "Cube instable" -> Items.ECHO_SHARD;
-            default -> Items.PRISMARINE_CRYSTALS;
+        ItemStack stack = switch (name) {
+            case "Boussole des failles" -> new ItemStack(Relics.RIFT_COMPASS);
+            case "Graine de poche" -> new ItemStack(Relics.POCKET_SEED);
+            case "Pli spatial" -> new ItemStack(Relics.SPATIAL_FOLD);
+            case "Cœur du Phénix" -> new ItemStack(Relics.PHOENIX_HEART);
+            case "Cube instable" -> new ItemStack(Relics.UNSTABLE_CUBE);
+            default -> new ItemStack(Relics.LUCK_PRISM);
         };
-        ItemStack stack = new ItemStack(base);
-        stack.set(DataComponents.CUSTOM_NAME, Component.literal("§d✦ " + name + " ✦"));
         p.getInventory().add(stack);
-        p.sendSystemMessage(Component.literal("§d✦ Reliques obtenue : §f" + name));
+        p.sendSystemMessage(Component.literal("§d✦ Relique obtenue : §f" + name));
     }
 
     private void useRelic(ServerPlayer p) {
         ItemStack held = p.getMainHandItem();
-        String name = held.getHoverName().getString();
-        if (!name.contains("Boussole des failles") && !name.contains("Graine de poche")
-            && !name.contains("Pli spatial") && !name.contains("Cœur du Phénix")
-            && !name.contains("Cube instable") && !name.contains("Prisme de chance")) {
-            p.sendSystemMessage(Component.literal("§cTiens une relique DailyChaos dans ta main."));
-            return;
-        }
-        if (name.contains("Boussole des failles")) {
+        if (held.is(Relics.RIFT_COMPASS)) {
             run(p, "effect give @s minecraft:speed 18 2 true");
             run(p, "effect give @s minecraft:night_vision 18 0 true");
             p.sendSystemMessage(Component.literal("§bLa Boussole des failles révèle le chemin !"));
-        } else if (name.contains("Graine de poche")) {
+        } else if (held.is(Relics.POCKET_SEED)) {
             run(p, "effect give @s minecraft:slow_falling 20 0 true");
             run(p, "effect give @s minecraft:jump_boost 20 3 true");
             p.sendSystemMessage(Component.literal("§aLa Graine de poche te donne une impulsion aérienne !"));
-        } else if (name.contains("Pli spatial")) {
+        } else if (held.is(Relics.SPATIAL_FOLD)) {
             run(p, "tp @s ^ ^ ^8");
             run(p, "particle minecraft:portal ~ ~1 ~ 0.7 0.8 0.7 0.05 35 force");
             p.sendSystemMessage(Component.literal("§5L'espace se plie autour de toi !"));
-        } else if (name.contains("Cœur du Phénix")) {
+        } else if (held.is(Relics.PHOENIX_HEART)) {
             run(p, "effect give @s minecraft:regeneration 12 2 true");
             run(p, "effect give @s minecraft:fire_resistance 30 0 true");
             p.sendSystemMessage(Component.literal("§6Le Cœur du Phénix te protège dans les flammes !"));
-        } else if (name.contains("Cube instable")) {
+        } else if (held.is(Relics.UNSTABLE_CUBE)) {
             int roll = (int)(Math.random() * 3);
             if (roll == 0) run(p, "effect give @s minecraft:levitation 3 1 true");
             if (roll == 1) run(p, "effect give @s minecraft:glowing 20 0 true");
             if (roll == 2) run(p, "effect give @s minecraft:slow_falling 15 0 true");
             p.sendSystemMessage(Component.literal("§dLe Cube instable libère une anomalie aléatoire !"));
-        } else {
+        } else if (held.is(Relics.LUCK_PRISM)) {
             run(p, "effect give @s minecraft:luck 30 2 true");
             run(p, "particle minecraft:happy_villager ~ ~1 ~ 0.6 0.8 0.6 0.1 25 force");
             p.sendSystemMessage(Component.literal("§eLe Prisme de chance scintille !"));
+        } else {
+            p.sendSystemMessage(Component.literal("§cTiens une relique DailyChaos dans ta main."));
+            return;
         }
         held.shrink(1);
     }
