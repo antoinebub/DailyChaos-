@@ -156,7 +156,7 @@ public final class DailyChaos implements ModInitializer {
     }
 
     private void completeQuest(ServerPlayer p) {
-        long day = Math.floorDiv(p.level().getDayTime(), 24000L);
+        long day = serverTicks / 24000L;
         if (completedDay.getOrDefault(p.getUUID(), Long.MIN_VALUE) == day) {
             p.sendSystemMessage(Component.literal("§cTu as déjà terminé la quête du jour."));
             return;
