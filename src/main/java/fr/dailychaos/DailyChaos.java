@@ -81,6 +81,9 @@ public final class DailyChaos implements ModInitializer {
     private final Map<UUID, Integer> storyStep = new ConcurrentHashMap<>();
     private final Map<UUID, Integer> questProgress = new ConcurrentHashMap<>();
     private final Map<UUID, BlockPos> bridgeFinish = new ConcurrentHashMap<>();
+    private record WheelSpin(String[] prizes, int roll, int ticksLeft) {}
+    private final Map<UUID, WheelSpin> wheelSpins = new ConcurrentHashMap<>();
+    private int lastEventIndex = -1;
     private long serverTicks;
     private long nextEventTick = 12000L;
 
@@ -134,6 +137,7 @@ public final class DailyChaos implements ModInitializer {
         serverTicks++;
         long day = serverTicks / 24000L;
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            tickWheel(player);
             BlockPos finish = bridgeFinish.get(player.getUUID());
             if (finish != null && player.level() == server.getLevel(player.level().dimension())
                 && player.blockPosition().closerThan(finish, 2.5)) {
@@ -150,7 +154,10 @@ public final class DailyChaos implements ModInitializer {
         }
         if (serverTicks >= nextEventTick && !server.getPlayerList().getPlayers().isEmpty()) {
             nextEventTick = serverTicks + 9000L + (long)(Math.random() * 15000L);
-            String event = EVENTS.get((int)(Math.random() * EVENTS.size()));
+            int eventIndex = (int)(Math.random() * (EVENTS.size() - 1));
+            if (eventIndex >= lastEventIndex) eventIndex++;
+            lastEventIndex = eventIndex;
+            String event = EVENTS.get(eventIndex);
             for (ServerPlayer p : server.getPlayerList().getPlayers()) {
                 p.sendSystemMessage(Component.literal("§d§l[ANOMALIE DAILYCHAOS] §f" + event));
                 if (event.startsWith("Visite du marchand")) giveRelic(p, "Prisme de chance");
@@ -255,24 +262,45 @@ public final class DailyChaos implements ModInitializer {
     }
 
     private int difficultyFor(long day) {
-        return 1 + (int)Math.floorMod(day / 3L, 5L);
+        int timeLevel = 1 + (int)Math.floorMod(day / 3L, 5L);
+        int storyLevel = storyStep.values().stream().mapToInt(Integer::intValue).max().orElse(0) + 1;
+        return Math.min(5, Math.max(timeLevel, storyLevel));
     }
 
     private void spinRewardWheel(ServerPlayer p, int difficulty) {
-        p.sendSystemMessage(Component.literal("§6§l✦ LA ROUE DAILYCHAOS TOURNE... ✦"));
         String[] prizes = difficulty >= 5
             ? new String[]{"Cœur du Phénix", "Cube instable", "Pli spatial", "Prisme de chance", "Boussole des failles"}
             : difficulty >= 3
                 ? new String[]{"Prisme de chance", "Graine de poche", "Boussole des failles", "Pli spatial", "8 diamants"}
                 : new String[]{"Graine de poche", "Prisme de chance", "16 fers", "8 ors", "Boussole des failles"};
         int roll = (int)(Math.random() * prizes.length);
-        for (int i = 0; i < 3; i++) p.sendSystemMessage(Component.literal("§e" + (i == 2 ? "➤ " : "• ") + prizes[(roll + i) % prizes.length]));
-        String prize = prizes[roll];
-        if (prize.endsWith("diamants")) run(p, "give @s minecraft:diamond 8");
-        else if (prize.endsWith("fers")) run(p, "give @s minecraft:iron_ingot 16");
-        else if (prize.endsWith("ors")) run(p, "give @s minecraft:gold_ingot 8");
-        else giveRelic(p, prize);
-        p.sendSystemMessage(Component.literal("§aLa roue s'arrête sur : §e§l" + prize + " §a!"));
+        wheelSpins.put(p.getUUID(), new WheelSpin(prizes, roll, 32));
+        p.sendSystemMessage(Component.literal("§6§l✦ LA ROUE DAILYCHAOS S’ANIME ! ✦"));
+        run(p, "playsound minecraft:block.note_block.pling master @s ~ ~ ~ 1 1.4");
+        run(p, "particle minecraft:firework ~ ~1 ~ 0.6 0.6 0.6 0.02 18 force");
+    }
+
+    private void tickWheel(ServerPlayer p) {
+        WheelSpin spin = wheelSpins.get(p.getUUID());
+        if (spin == null) return;
+        int left = spin.ticksLeft();
+        if (left % 4 == 0) {
+            int step = (32 - left) / 4;
+            String shown = spin.prizes()[(spin.roll() + step) % spin.prizes().length];
+            p.sendSystemMessage(Component.literal("§6§l[ ROUE ] §e◀ §f" + shown + " §e▶"));
+            run(p, "playsound minecraft:block.note_block.hat master @s ~ ~ ~ 0.8 " + (0.7F + step * 0.035F));
+            run(p, "particle minecraft:happy_villager ~ ~1 ~ 0.25 0.35 0.25 0.01 5 force");
+        }
+        if (left <= 1) {
+            wheelSpins.remove(p.getUUID());
+            String prize = spin.prizes()[spin.roll()];
+            if (prize.endsWith("diamants")) run(p, "give @s minecraft:diamond 8");
+            else if (prize.endsWith("fers")) run(p, "give @s minecraft:iron_ingot 16");
+            else if (prize.endsWith("ors")) run(p, "give @s minecraft:gold_ingot 8");
+            else giveRelic(p, prize);
+            p.sendSystemMessage(Component.literal("§a§l✦ LA ROUE S’ARRÊTE SUR : §e" + prize + " §a✦"));
+            run(p, "playsound minecraft:ui.toast.challenge_complete master @s ~ ~ ~ 0.9 1");
+        } else wheelSpins.put(p.getUUID(), new WheelSpin(spin.prizes(), spin.roll(), left - 1));
     }
 
     private void giveChallengeGear(ServerPlayer p, int difficulty) {
@@ -334,9 +362,12 @@ public final class DailyChaos implements ModInitializer {
             p.sendSystemMessage(Component.literal("§cPont annulé : l'espace en hauteur n'est pas entièrement libre. Ta construction n'a pas été modifiée. Éloigne-toi d'un endroit encombré et attends une prochaine tentative."));
             return;
         }
+        int difficulty = difficultyFor(serverTicks / 24000L);
+        int gapSize = difficulty <= 2 ? 1 : difficulty <= 4 ? 2 : 3;
         for (int dx = -12; dx <= 12; dx++) {
-            for (int dz = -1; dz <= 1; dz++) put(level, x + dx, y, z + dz, Blocks.SPRUCE_PLANKS);
-            if (Math.abs(dx) >= 10) {
+            boolean gap = difficulty >= 2 && dx > -10 && dx < 10 && Math.floorMod(dx + 10, difficulty >= 5 ? 5 : 7) < gapSize;
+            if (!gap) for (int dz = -1; dz <= 1; dz++) put(level, x + dx, y, z + dz, Blocks.SPRUCE_PLANKS);
+            if (!gap && Math.abs(dx) >= 10) {
                 for (int dz : new int[]{-1, 1}) {
                     put(level, x + dx, y + 1, z + dz, Blocks.OAK_FENCE);
                     put(level, x + dx, y + 2, z + dz, Blocks.OAK_FENCE);
@@ -354,7 +385,7 @@ public final class DailyChaos implements ModInitializer {
         p.teleportTo(x - 11.0, y + 1.0, z + 0.5);
         p.fallDistance = 0.0F;
         p.sendSystemMessage(Component.literal("§aPont suspendu généré à Y=" + y + " ! Tu es téléporté au DÉBUT du pont."));
-        p.sendSystemMessage(Component.literal("§eTraverse-le jusqu'à l'autre plateforme : tu seras détecté automatiquement à l'arrivée et la quête sera validée."));
+        p.sendSystemMessage(Component.literal("§eDifficulté " + difficulty + "/5 : le pont contient des trous à sauter. Garde ton élan et vise les planches suivantes !"));
     }
 
     private void generateTower(ServerPlayer p) {
