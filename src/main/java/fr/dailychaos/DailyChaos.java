@@ -98,7 +98,7 @@ public final class DailyChaos implements ModInitializer {
 
     @Override
     public void onInitialize() {
-        PayloadTypeRegistry.playS2C().register(WheelPayload.TYPE, WheelPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(WheelPayload.TYPE, WheelPayload.CODEC);
         Relics.initialize();
         LOGGER.info("DailyChaos : reliques, quêtes et anomalies activées !");
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
