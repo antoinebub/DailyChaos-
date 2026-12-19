@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "dailychaos",
+  "version": "${version}",
+  "name": "DailyChaos",
+  "description": "Un défi Minecraft différent chaque jour : exploration, construction, collecte et surprises.",
+  "authors": ["antoinebub"],
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["fr.dailychaos.DailyChaos"]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.4.1",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
