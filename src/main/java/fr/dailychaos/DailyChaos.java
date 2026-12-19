@@ -3,6 +3,8 @@ package fr.dailychaos;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.Set;
+import java.util.HashSet;
 import java.util.concurrent.ConcurrentHashMap;
 
 import net.fabricmc.api.ModInitializer;
@@ -19,6 +21,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -81,6 +84,9 @@ public final class DailyChaos implements ModInitializer {
     private final Map<UUID, Integer> storyStep = new ConcurrentHashMap<>();
     private final Map<UUID, Integer> questProgress = new ConcurrentHashMap<>();
     private final Map<UUID, BlockPos> bridgeFinish = new ConcurrentHashMap<>();
+    private record TemporaryBuild(ServerLevel level, Map<BlockPos, BlockState> blocks, long expiresAt) {}
+    private final Map<UUID, TemporaryBuild> temporaryBuilds = new ConcurrentHashMap<>();
+    private UUID currentBuilder;
     private record WheelSpin(String[] prizes, int roll, int ticksLeft) {}
     private final Map<UUID, WheelSpin> wheelSpins = new ConcurrentHashMap<>();
     private int lastEventIndex = -1;
@@ -136,11 +142,16 @@ public final class DailyChaos implements ModInitializer {
     private void onServerTick(MinecraftServer server) {
         serverTicks++;
         long day = serverTicks / 24000L;
+        for (var entry : temporaryBuilds.entrySet()) {
+            TemporaryBuild build = entry.getValue();
+            if (serverTicks >= build.expiresAt()) cleanupBuild(entry.getKey());
+        }
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             tickWheel(player);
             BlockPos finish = bridgeFinish.get(player.getUUID());
             if (finish != null && player.level() == server.getLevel(player.level().dimension())
                 && player.blockPosition().closerThan(finish, 2.5)) {
+                cleanupBuild(player.getUUID());
                 bridgeFinish.remove(player.getUUID());
                 player.sendSystemMessage(Component.literal("§a§lBRAVO ! Tu as atteint l'autre extrémité du pont !"));
                 completeQuest(player);
@@ -178,11 +189,14 @@ public final class DailyChaos implements ModInitializer {
         p.sendSystemMessage(Component.literal("§7Récompense de base : §d" + q.reward()));
         p.sendSystemMessage(Component.literal("§7Difficulté : §e" + difficultyFor(day, p) + "/5"));
         String title = q.title().toLowerCase();
+        currentBuilder = p.getUUID();
+        temporaryBuilds.remove(p.getUUID());
         if (title.contains("labyrinthe vivant")) generateMaze(p);
         else if (title.contains("pont suspendu")) generateBridge(p);
         else if (title.contains("tour express")) generateTower(p);
         else if (title.contains("parcours des sauts")) generateParkour(p);
         else if (title.contains("petite forteresse")) generateFortress(p);
+        currentBuilder = null;
         p.sendSystemMessage(Component.literal("§aLe mod suit automatiquement ta progression pour les défis compatibles."));
         if (Math.floorMod(day, 7L) == 6L) {
             String special = WEEKLY.get(Math.floorMod((int)(day / 7L), WEEKLY.size()));
@@ -350,7 +364,27 @@ public final class DailyChaos implements ModInitializer {
 
     private void put(ServerLevel level, int x, int y, int z, net.minecraft.world.level.block.Block block) {
         BlockPos pos = new BlockPos(x, y, z);
-        if (level.getBlockState(pos).isAir()) level.setBlock(pos, block.defaultBlockState(), 3);
+        if (level.getBlockState(pos).isAir()) {
+            BlockState placed = block.defaultBlockState();
+            level.setBlock(pos, placed, 3);
+            if (currentBuilder != null) {
+                TemporaryBuild old = temporaryBuilds.get(currentBuilder);
+                Map<BlockPos, BlockState> tracked = old == null ? new ConcurrentHashMap<>() : old.blocks();
+                tracked.put(pos.immutable(), placed);
+                temporaryBuilds.put(currentBuilder, new TemporaryBuild(level, tracked, serverTicks + 24000L * 15L));
+            }
+        }
+    }
+
+    private void cleanupBuild(UUID playerId) {
+        TemporaryBuild build = temporaryBuilds.remove(playerId);
+        if (build == null) return;
+        for (var entry : build.blocks().entrySet()) {
+            BlockPos pos = entry.getKey();
+            if (build.level().getBlockState(pos).equals(entry.getValue())) {
+                build.level().setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+            }
+        }
     }
 
     private void generateBridge(ServerPlayer p) {
