@@ -347,11 +347,11 @@ public final class DailyChaos implements ModInitializer {
             for (int dz = -2; dz <= 2; dz++) put(level, x + dx, y, z + dz, Blocks.SPRUCE_PLANKS);
             put(level, x + dx, y + 1, z, Blocks.LANTERN);
         }
-        p.teleportTo(level, x - 11.0, y + 1.0, z + 0.5);
+        p.teleportTo(x - 11.0, y + 1.0, z + 0.5);
         p.fallDistance = 0.0F;
         BlockPos finish = new BlockPos(x + 12, y + 1, z);
         bridgeFinish.put(p.getUUID(), finish);
-        p.teleportTo(level, x - 11.0, y + 1.0, z + 0.5);
+        p.teleportTo(x - 11.0, y + 1.0, z + 0.5);
         p.fallDistance = 0.0F;
         p.sendSystemMessage(Component.literal("§aPont suspendu généré à Y=" + y + " ! Tu es téléporté au DÉBUT du pont."));
         p.sendSystemMessage(Component.literal("§eTraverse-le jusqu'à l'autre plateforme : tu seras détecté automatiquement à l'arrivée et la quête sera validée."));
